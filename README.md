@@ -124,6 +124,19 @@ It takes any driver through a one-line query function (`pg`, `postgres.js`, `@ne
 
 Not a fit: mass-producing pages whose purpose is search ranking or links to another site. Search engines treat scaled low-value content and link schemes as spam, and a fact-check doesn't change that. The engine makes pages accurate to their sources; whether they're worth reading depends on the sources.
 
+## Examples
+
+### The Bookcase: book pages from public-domain sources
+
+**[bookcase-kappa-five.vercel.app](https://bookcase-kappa-five.vercel.app/)** ([source](https://github.com/V3-neno/bookcase)) is a Next.js site of 62 public-domain classics on a 3D bookcase. You take a book off the shelf, open it, and read its page inside the book, turning pages. Every page was written by page-engine. It shows the whole loop:
+
+- **Sources.** A fetch script reads [Standard Ebooks](https://standardebooks.org)' public GitHub repositories (not their website). For each book it takes the publisher's description (CC0), the book details (title, author, genre, series, reading lists) and about 5,000 characters of the opening (public domain). It writes them as files with one job per book.
+- **Jobs.** Each job gives the same `brief`: what the book is, its background and reception, what reading the opening is like (with short quotations, no scene-by-scene retelling), and who it suits. It also sets `limits: { restoreLinks: "none" }`, because the site links each edition itself. The writer is Haiku; the checker and coverage use Sonnet.
+- **Composing.** One CLI run composes every job: `compose pipeline/jobs/*.json --store .page-engine --out content/books --concurrency 4`. The store makes reruns cheap, since only books whose sources or job changed are recomposed. A page that fails its checks isn't written, and the site only shows books that have a page.
+- **What the checks did.** Most of what they removed were sentences that went beyond the sources: a claim about how a scene ends that the opening doesn't reach, or a judgement about a play's mood. In the review of *The Comedy of Errors*, five sentences about the opening were removed before it was published.
+- **Cost.** About $0.07 a book: $3.43 for 44 books in one run (1,092 model calls).
+- **The site.** It has no runtime dependency on the engine and no API key. The finished pages are committed Markdown, prerendered at build time.
+
 ## Known limits
 
 - The coverage check is a model judging what is important; it acts on at most 8 facts per page (`maxCoverageFacts`), in one round.
