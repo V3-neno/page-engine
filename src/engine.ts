@@ -10,14 +10,7 @@ import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
 import type { LanguagePack } from "./language/types.js";
 import { resolveLimits, type Limits } from "./limits.js";
-import {
-  checkStep,
-  OutOfTimeError,
-  outlineStep,
-  proofreadStep,
-  writeStep,
-  type StepContext,
-} from "./steps/steps.js";
+import { checkStep, outlineStep, proofreadPiece, splitIntoPieces, writeStep, type StepContext } from "./steps/steps.js";
 import { allowedExternalUrls, introIsValid, postProcess, removeSentences } from "./guards/text.js";
 import {
   dedupeSentences,
@@ -119,16 +112,27 @@ export class Engine {
       this.options.onEvent?.(job.id, type, detail);
     };
 
-    const hold = await store.getHold(job.id);
-    const finished = hold?.inputHash === inputHash && hold.kind !== "failed";
-    if (finished && !run.force) {
-      result.status = "unchanged";
-      result.reason = `${hold.kind}${hold.reason ? `: ${hold.reason}` : ""}`;
-      return result;
+    // A budget no step fits into would return "in progress" forever without doing anything
+    if (run.budgetMs !== undefined) {
+      // The longest step plus its headroom must fit with time to spare, or no step ever starts
+      const longest = Math.max(L.timeouts.outline, L.timeouts.write, L.timeouts.check, L.timeouts.proofreadPiece) + 2 * HEADROOM_MS;
+      if (!(run.budgetMs >= longest)) {
+        throw new Error(`budgetMs must be at least ${longest} (the longest step's timeout plus headroom, with time to spare), got ${run.budgetMs}`);
+      }
     }
 
-    const deadline = run.budgetMs ? Date.now() + run.budgetMs : Number.POSITIVE_INFINITY;
-    const leaseMs = Number.isFinite(deadline) ? run.budgetMs! + LEASE_MARGIN_MS : OPEN_LEASE_MS;
+    const isFinished = (h: Hold | null) => h?.inputHash === inputHash && h.kind !== "failed";
+    const unchanged = (h: Hold) => {
+      result.status = "unchanged";
+      result.reason = `${h.kind}${h.reason ? `: ${h.reason}` : ""}`;
+      return result;
+    };
+    // Cheap check before claiming, so finished jobs cost one read...
+    const before = await store.getHold(job.id);
+    if (isFinished(before) && !run.force) return unchanged(before!);
+
+    const deadline = run.budgetMs !== undefined ? Date.now() + run.budgetMs : Number.POSITIVE_INFINITY;
+    const leaseMs = run.budgetMs !== undefined ? run.budgetMs + LEASE_MARGIN_MS : OPEN_LEASE_MS;
     if (!(await store.claim(job.id, leaseMs, this.owner))) {
       result.status = "locked";
       event("locked");
@@ -136,6 +140,9 @@ export class Engine {
     }
 
     try {
+      // ...and again after: another worker may have finished it in between
+      const hold = await store.getHold(job.id);
+      if (isFinished(hold) && !run.force) return unchanged(hold!);
       let draft = await store.getDraft(job.id);
       // A draft for these inputs is continued (also a forced run that was interrupted)
       if (!draft || draft.inputHash !== inputHash) draft = { inputHash };
@@ -181,20 +188,40 @@ export class Engine {
 
     const hasTimeFor = (ms: number) => Date.now() + ms < ctx.deadline;
     const signal = (capMs: number) => AbortSignal.timeout(Math.max(5_000, Math.min(capMs, ctx.deadline - Date.now() - 5_000)));
-    // Renew the lease BEFORE writing: if it expired and another worker took the job, this
-    // run stops without overwriting that worker's draft
-    const save = async () => {
+    // Renew the lease BEFORE every write: if it expired and another worker took the job,
+    // this run stops without touching that worker's draft or hold
+    const renew = async () => {
       if (!(await store.claim(job.id, ctx.leaseMs, this.owner))) throw new LeaseLostError();
+    };
+    const save = async () => {
+      await renew();
       await store.saveDraft(job.id, draft);
     };
     const fail = async (reason: string) => {
-      // One retry per input (the model is nondeterministic), then hold until the inputs change
-      const kind = ctx.hold?.kind === "failed" && ctx.hold.inputHash === draft.inputHash ? "failed2" : "failed";
-      await store.setHold(job.id, { kind, inputHash: draft.inputHash, reason });
+      await renew();
+      const prior = ctx.hold?.inputHash === draft.inputHash ? ctx.hold : null;
+      // A forced run never downgrades a final hold for these inputs: a live page stays
+      // "done", a twice-refused one stays "failed2"
+      if (!prior || prior.kind === "failed") {
+        // One retry per input (the model is nondeterministic), then hold until the inputs change
+        await store.setHold(job.id, { kind: prior?.kind === "failed" ? "failed2" : "failed", inputHash: draft.inputHash, reason });
+      }
       await store.clearDraft(job.id);
       result.status = "refused";
       result.reason = reason;
       event("refused", reason);
+    };
+    /** A failed model call. True when it was one too many and the job was refused. */
+    const apiError = async (where: string, err: unknown, holder: { apiErrors?: number }): Promise<boolean> => {
+      const message = (err as Error).message;
+      result.errors.push(`${where}: ${message}`);
+      holder.apiErrors = (holder.apiErrors ?? 0) + 1;
+      if (holder.apiErrors >= L.maxApiErrors) {
+        await fail(`${where} failed ${holder.apiErrors} times in a row: ${message}`);
+        return true;
+      }
+      await save();
+      return false;
     };
 
     // Related pages as sources only when the page has enough text of its own: on a small
@@ -211,6 +238,7 @@ export class Engine {
     // ── outline ──
     if (!draft.outline) {
       if (ownChars < L.minSourceChars) {
+        await renew();
         await store.setHold(job.id, { kind: "thin", inputHash: draft.inputHash, reason: `${ownChars} characters of source text` });
         await store.clearDraft(job.id);
         result.status = "thin";
@@ -223,11 +251,12 @@ export class Engine {
       try {
         outline = await outlineStep(step, { title: job.title, topic: job.topic, sources, abortSignal: signal(L.timeouts.outline) });
       } catch (err) {
-        result.errors.push(`outline: ${(err as Error).message}`);
-        return; // retried next run
+        await apiError("outline", err, draft);
+        return; // retried next run, until maxApiErrors in a row
       }
       if (!outline) return fail("no usable outline");
       const sections = withoutSiblingSections(outline, related.map((r) => r.title), L.minSections);
+      draft.apiErrors = undefined;
       draft.outline = sections;
       draft.parts = [{ attempts: 0 }, ...sections.map((): DraftPart => ({ attempts: 0 }))];
       result.steps++;
@@ -285,9 +314,11 @@ export class Engine {
             abortSignal: signal(L.timeouts.write),
           });
         } catch (err) {
-          result.errors.push(`write: ${(err as Error).message}`);
-          return; // API trouble: retried next run, not counted against the section
+          // API trouble: not counted against the section's attempts, but capped in a row
+          await apiError(`write (${label})`, err, part);
+          return;
         }
+        part.apiErrors = undefined;
         let markdown = postProcess(text, links, lang);
         if (section) {
           if (!/^##\s/.test(markdown)) markdown = `## ${section.heading}\n\n${markdown.replace(/^#{2,6}\s.*\n+/, "")}`;
@@ -348,26 +379,41 @@ export class Engine {
       }
 
       // ── proofread: spelling and grammar only, applied by code under a guard ──
-      if (!L.proofread || !lang.prompts.proofread) {
+      // Piece by piece, saved after each, so a long part is never paid for twice
+      if (!L.proofread || !lang.prompts.proofread || !lang.protectedWords || !lang.negationPrefixes) {
         part.proofread = true;
         await save();
         continue;
       }
-      if (!hasTimeFor(L.timeouts.proofreadPiece + HEADROOM_MS)) return;
-      try {
-        const { text, applied } = await proofreadStep(step, part.markdown!, ctx.deadline);
-        part.markdown = text;
-        part.corrections = applied;
-        part.proofread = true;
-        result.steps++;
-      } catch (err) {
-        if (err instanceof OutOfTimeError) return; // not a failure: continue next run
-        result.errors.push(`proofread: ${(err as Error).message}`);
-        part.proofAttempts = (part.proofAttempts ?? 0) + 1;
-        // Its facts are checked; a missed typo is minor
-        if (part.proofAttempts >= L.maxProofAttempts) part.proofread = true;
+      part.proofPieces ??= splitIntoPieces(part.markdown!, L.proofreadPieceChars);
+      part.proofNext ??= 0;
+      let gaveUp = false;
+      while (part.proofNext < part.proofPieces.length) {
+        if (!hasTimeFor(L.timeouts.proofreadPiece + HEADROOM_MS)) return;
+        try {
+          const { text, applied } = await proofreadPiece(step, part.proofPieces[part.proofNext], signal(L.timeouts.proofreadPiece));
+          part.proofPieces[part.proofNext] = text;
+          part.corrections = (part.corrections ?? 0) + applied;
+          part.proofNext++;
+          result.steps++;
+          await save();
+        } catch (err) {
+          result.errors.push(`proofread (${label}): ${(err as Error).message}`);
+          part.proofAttempts = (part.proofAttempts ?? 0) + 1;
+          // Its facts are checked; after repeated failures a missed typo is the smaller risk
+          gaveUp = part.proofAttempts >= L.maxProofAttempts;
+          if (!gaveUp) await save();
+          break; // a later pass (or run) continues from this piece
+        }
       }
-      await save();
+      if (gaveUp || part.proofNext >= part.proofPieces.length) {
+        part.markdown = part.proofPieces.join("\n\n");
+        part.proofPieces = undefined;
+        part.proofNext = undefined;
+        part.proofread = true;
+        await save();
+        if (gaveUp) event("proofread-skipped", label);
+      }
     }
 
     // ── publish: only once every part has passed or been dropped ──
@@ -418,6 +464,8 @@ export class Engine {
       },
       publishedAt: new Date(),
     };
+    // Still ours? Another worker may have taken over while this one was assembling
+    await renew();
     await publisher.publish(published);
     await store.setHold(job.id, { kind: "done", inputHash: draft.inputHash });
     await store.clearDraft(job.id);

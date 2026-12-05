@@ -76,7 +76,7 @@ test("an API error stops the run with the draft saved; the next run continues fr
   const { engine, calls } = setup({ failWriteAt: 2 });
   const first = await engine.compose(job());
   assert.equal(first.status, "in-progress");
-  assert.deepEqual(first.errors, ["write: API down"]);
+  assert.deepEqual(first.errors, ["write (What the fee is): API down"]);
   const second = await engine.compose(job());
   assert.equal(second.status, "published");
   assert.equal(calls.filter((c) => c.role === "outline").length, 1, "the outline was not redone");

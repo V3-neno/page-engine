@@ -25,7 +25,15 @@ export async function urlSource(
   const result = await fetcher.fetch(url);
   if (result.kind !== "ok") {
     const why =
-      result.kind === "skipped" ? result.reason : result.kind === "error" ? result.message : result.kind === "gone" ? `HTTP ${result.status}` : result.kind;
+      result.kind === "skipped"
+        ? result.reason
+        : result.kind === "error"
+          ? result.message
+          : result.kind === "gone"
+            ? `HTTP ${result.status}`
+            : result.kind === "redirected"
+              ? `redirects to another site: ${result.location}`
+              : result.kind;
     throw new Error(`could not fetch ${url}: ${why}`);
   }
   const { title, markdown } = extractMarkdown(result.html, { contentSelector: meta.contentSelector, pageUrl: result.url });

@@ -61,11 +61,18 @@ export interface DraftPart {
   removed?: number;
   /** Proofreading corrections applied */
   corrections?: number;
+  /** Consecutive failed model calls while writing (API errors, timeouts) */
+  apiErrors?: number;
+  /** Proofreading in progress: the part split into pieces, and the next piece to do */
+  proofPieces?: string[];
+  proofNext?: number;
 }
 
 /** Saved after every step, so a composition can stop at any point and continue later. */
 export interface Draft {
   inputHash: string;
+  /** Consecutive failed outline calls (API errors, timeouts) */
+  apiErrors?: number;
   outline?: OutlineSection[];
   parts?: DraftPart[];
 }

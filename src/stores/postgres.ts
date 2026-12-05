@@ -46,7 +46,9 @@ function checkPrefix(prefix: string): string {
   return prefix;
 }
 
-/** jsonb comes back parsed from most drivers, as a string from some */
+/** jsonb comes back parsed from most drivers, as a string from some. Written as text and cast
+ * in SQL ($n::text::jsonb), so drivers that serialise json parameters themselves (postgres.js)
+ * can't encode it twice. */
 const json = <T>(value: unknown): T | null =>
   value === null || value === undefined ? null : ((typeof value === "string" ? JSON.parse(value) : value) as T);
 /** bigint comes back as a string from pg */
@@ -93,7 +95,7 @@ export class PostgresStore implements Store, DomainStore {
 
   async saveDraft(id: string, draft: Draft): Promise<void> {
     await this.query(
-      `insert into ${this.jobs} (id, draft) values ($1, $2::jsonb)
+      `insert into ${this.jobs} (id, draft) values ($1, $2::text::jsonb)
        on conflict (id) do update set draft = excluded.draft, updated_at = now()`,
       [id, JSON.stringify(draft)],
     );
@@ -110,7 +112,7 @@ export class PostgresStore implements Store, DomainStore {
 
   async setHold(id: string, hold: Hold | null): Promise<void> {
     await this.query(
-      `insert into ${this.jobs} (id, hold) values ($1, $2::jsonb)
+      `insert into ${this.jobs} (id, hold) values ($1, $2::text::jsonb)
        on conflict (id) do update set hold = excluded.hold, updated_at = now()`,
       [id, hold === null ? null : JSON.stringify(hold)],
     );
@@ -154,7 +156,7 @@ export class PostgresStore implements Store, DomainStore {
   }
 
   async updateDomain(domain: string, patch: Partial<DomainRecord>): Promise<void> {
-    const keys = (Object.keys(patch) as (keyof DomainRecord)[]).filter((k) => k in DOMAIN_COLUMNS && patch[k] !== undefined);
+    const keys = (Object.keys(patch) as (keyof DomainRecord)[]).filter((k) => Object.hasOwn(DOMAIN_COLUMNS, k) && patch[k] !== undefined);
     if (keys.length === 0) return;
     const columns = keys.map((k) => DOMAIN_COLUMNS[k]);
     await this.query(

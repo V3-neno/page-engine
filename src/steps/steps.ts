@@ -142,7 +142,8 @@ export async function checkStep(
   return { unsupported: parsed.unsupported.filter((s): s is string => typeof s === "string" && s.trim().length > 0) };
 }
 
-function splitIntoPieces(markdown: string, pieceChars: number): string[] {
+/** Splits text at paragraph breaks into pieces of at most about `pieceChars`: short proofreading calls finish reliably. */
+export function splitIntoPieces(markdown: string, pieceChars: number): string[] {
   const pieces: string[] = [];
   let current = "";
   for (const para of markdown.split(/\n\n/)) {
@@ -157,48 +158,24 @@ function splitIntoPieces(markdown: string, pieceChars: number): string[] {
   return pieces;
 }
 
-export class OutOfTimeError extends Error {
-  constructor() {
-    super("out of time");
-  }
-}
-
 /**
- * Proofreads piece by piece and applies only the corrections the guard accepts. Throws
- * `OutOfTimeError` when the deadline leaves no room for the next piece, and an Error on
- * API errors or an unusable answer.
+ * Proofreads one piece and applies only the corrections the guard accepts. The engine
+ * saves after each piece, so a long part is never redone from the start. Throws on API
+ * errors, timeouts and unusable answers.
  */
-export async function proofreadStep(
+export async function proofreadPiece(
   ctx: StepContext,
-  markdown: string,
-  deadline: number,
+  piece: string,
+  abortSignal?: AbortSignal,
 ): Promise<{ text: string; applied: number; suggested: string[] }> {
-  const { lang, limits } = ctx;
-  if (!lang.prompts.proofread || !lang.protectedWords || !lang.negationPrefixes) {
-    return { text: markdown, applied: 0, suggested: [] };
-  }
-  const guard = { protectedWords: lang.protectedWords, negationPrefixes: lang.negationPrefixes };
-  const pieces = splitIntoPieces(markdown, limits.proofreadPieceChars);
-  const suggested: string[] = [];
-  let applied = 0;
-  for (let i = 0; i < pieces.length; i++) {
-    const remaining = deadline - Date.now() - 5_000;
-    if (remaining < 20_000) throw new OutOfTimeError();
-    const answer = await ctx.generate({
-      role: "proofread",
-      instructions: lang.prompts.proofread,
-      prompt: pieces[i],
-      abortSignal: AbortSignal.timeout(Math.min(limits.timeouts.proofreadPiece, remaining)),
-    });
-    const parsed = extractJson(answer);
-    if (!parsed || !Array.isArray(parsed.corrections)) throw new Error("unusable proofreading answer");
-    const found = (parsed.corrections as { from?: unknown; to?: unknown }[]).filter(
-      (c): c is Correction => !!c && typeof c.from === "string" && typeof c.to === "string" && c.from !== c.to,
-    );
-    const result = applyCorrections(pieces[i], found, guard);
-    pieces[i] = result.text;
-    applied += result.applied;
-    suggested.push(...found.map((c) => `${c.from} → ${c.to}`));
-  }
-  return { text: pieces.join("\n\n"), applied, suggested };
+  const { lang } = ctx;
+  if (!lang.prompts.proofread || !lang.protectedWords || !lang.negationPrefixes) return { text: piece, applied: 0, suggested: [] };
+  const answer = await ctx.generate({ role: "proofread", instructions: lang.prompts.proofread, prompt: piece, abortSignal });
+  const parsed = extractJson(answer);
+  if (!parsed || !Array.isArray(parsed.corrections)) throw new Error("unusable proofreading answer");
+  const found = (parsed.corrections as { from?: unknown; to?: unknown }[]).filter(
+    (c): c is Correction => !!c && typeof c.from === "string" && typeof c.to === "string" && c.from !== c.to,
+  );
+  const result = applyCorrections(piece, found, { protectedWords: lang.protectedWords, negationPrefixes: lang.negationPrefixes });
+  return { ...result, suggested: found.map((c) => `${c.from} → ${c.to}`) };
 }

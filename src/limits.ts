@@ -23,6 +23,12 @@ export interface Limits {
   minSourceChars: number;
   /** Failed proofreading attempts per part before it's published unproofread (its facts are already checked) */
   maxProofAttempts: number;
+  /**
+   * Consecutive failed model calls (API errors, timeouts) on one outline or write step before
+   * the job is refused. Without a cap, an error that always repeats (context too long, a
+   * refusal raised as an error) leaves the job in progress forever. `force` retries it.
+   */
+  maxApiErrors: number;
   /** Related pages are given to the writer as sources only when the page's own sources are at least this long */
   relatedSourcesMinOwnChars: number;
   maxRelatedAsSources: number;
@@ -52,6 +58,7 @@ export const DEFAULT_LIMITS: Limits = {
   minArticleChars: 400,
   minSourceChars: 1_200,
   maxProofAttempts: 2,
+  maxApiErrors: 5,
   relatedSourcesMinOwnChars: 15_000,
   maxRelatedAsSources: 4,
   lengthFactor: 2,

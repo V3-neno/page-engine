@@ -9,7 +9,8 @@ import { normalizeDomain, sleep } from "../util/misc.js";
 //  - a hard cap on requests per run and per domain per run
 //  - 429/503 puts the whole domain on a multi-hour backoff, no retries
 //  - conditional GET (ETag / Last-Modified), so an unchanged page costs a 304
-//  - redirects are never followed off to another site
+//  - redirects are followed by hand, only on the same site and only where robots.txt allows;
+//    a redirect to another site is returned to the caller, never followed
 
 export interface DomainRecord {
   lastRequestAt?: number;
@@ -30,7 +31,12 @@ export type PoliteFetchResult =
   | { kind: "disallowed" }
   | { kind: "gone"; status: number }
   | { kind: "skipped"; reason: string }
+  /** The page redirects to another site. Not followed: fetch `location` yourself if you trust it. */
+  | { kind: "redirected"; location: string }
   | { kind: "error"; message: string };
+
+/** RFC 9309 asks crawlers to follow at least five redirects for robots.txt; the same limit applies to pages */
+const MAX_REDIRECTS = 5;
 
 export interface PoliteFetcherOptions {
   /** Sent with every request. Say who you are and how to reach you: "MyBot/1.0 (+https://example.com/bot)" */
@@ -104,8 +110,11 @@ export class PoliteFetcher {
     if (validators?.lastModified) headers["If-Modified-Since"] = validators.lastModified;
 
     let res: Response;
+    let finalUrl: string;
     try {
-      res = await this.request(domain, state, url, headers);
+      const followed = await this.requestFollowing(domain, state, url, headers, state.robots);
+      if (!("res" in followed)) return followed;
+      ({ res, url: finalUrl } = followed);
     } catch (err) {
       return { kind: "error", message: (err as Error).message };
     }
@@ -117,13 +126,6 @@ export class PoliteFetcher {
       return { kind: "skipped", reason: `source answered ${res.status}, backing off` };
     }
     if (!res.ok) return { kind: "error", message: `HTTP ${res.status}` };
-
-    // The decision to fetch was made for this domain, not wherever it redirects to
-    const finalUrl = res.url || url;
-    const finalDomain = normalizeDomain(new URL(finalUrl).hostname);
-    if (finalDomain !== domain && !finalDomain.endsWith(`.${domain}`)) {
-      return { kind: "error", message: `redirected off-domain to ${finalDomain}` };
-    }
 
     const contentType = res.headers.get("content-type") ?? "";
     if (!contentType.includes("text/html")) return { kind: "error", message: `not HTML (${contentType || "unknown type"})` };
@@ -148,7 +150,10 @@ export class PoliteFetcher {
     if (!(await this.waitForTurn(state))) return state;
 
     try {
-      const res = await this.request(domain, state, `${origin}/robots.txt`, { "User-Agent": this.o.userAgent });
+      const followed = await this.requestFollowing(domain, state, `${origin}/robots.txt`, { "User-Agent": this.o.userAgent }, null);
+      // A robots.txt that redirects off-site is treated as unreachable: skip the domain this run
+      if (!("res" in followed)) return state;
+      const res = followed.res;
       if (res.ok) {
         const txt = (await res.text()).slice(0, 500_000);
         state.robots = parseRobots(txt, this.o.robotsToken);
@@ -167,6 +172,36 @@ export class PoliteFetcher {
     return state;
   }
 
+  /**
+   * A request that follows up to MAX_REDIRECTS redirects itself, never automatically: each
+   * hop must stay on the same site, be allowed by robots.txt (when known), fit the budget
+   * and wait its turn. A redirect to another site is returned, not followed: that site has
+   * its own robots.txt and its own trust decision, so the caller decides.
+   */
+  private async requestFollowing(
+    domain: string,
+    state: DomainState,
+    url: string,
+    headers: Record<string, string>,
+    robots: RobotsRules | null,
+  ): Promise<{ res: Response; url: string } | PoliteFetchResult> {
+    let current = url;
+    for (let hop = 0; ; hop++) {
+      const res = await this.request(domain, state, current, headers);
+      const location = res.status >= 300 && res.status < 400 && res.status !== 304 ? res.headers.get("location") : null;
+      if (!location) return { res, url: current };
+      await res.body?.cancel().catch(() => {});
+      const next = new URL(location, current);
+      if (next.protocol !== "https:" && next.protocol !== "http:") return { kind: "error", message: "redirected to a non-http URL" };
+      if (normalizeDomain(next.hostname) !== domain) return { kind: "redirected", location: next.href };
+      if (hop + 1 > MAX_REDIRECTS) return { kind: "error", message: "too many redirects" };
+      if (robots && !isPathAllowed(robots, next.pathname + next.search)) return { kind: "disallowed" };
+      if (!this.hasBudgetFor(domain)) return { kind: "skipped", reason: "fetch budget used up for this run" };
+      if (!(await this.waitForTurn(state))) return { kind: "skipped", reason: "would exceed the run's time budget" };
+      current = next.href;
+    }
+  }
+
   private async waitForTurn(state: DomainState): Promise<boolean> {
     const interval = Math.max(this.o.minDomainIntervalMs, (state.robots?.crawlDelaySec ?? 0) * 1000);
     const waitMs = state.lastRequestAt + interval - Date.now();
@@ -181,7 +216,7 @@ export class PoliteFetcher {
     this.perDomain.set(domain, (this.perDomain.get(domain) ?? 0) + 1);
     state.lastRequestAt = Date.now();
     try {
-      return await fetch(url, { headers, signal: AbortSignal.timeout(this.o.requestTimeoutMs) });
+      return await fetch(url, { headers, redirect: "manual", signal: AbortSignal.timeout(this.o.requestTimeoutMs) });
     } finally {
       state.lastRequestAt = Date.now();
       await this.o.domainStore.updateDomain(domain, { lastRequestAt: state.lastRequestAt }).catch(() => {});
@@ -190,7 +225,7 @@ export class PoliteFetcher {
 
   private async backOff(domain: string, state: DomainState, retryAfter: string | null): Promise<void> {
     const retryAfterMs = retryAfter ? Number(retryAfter) * 1000 : Number.NaN;
-    const until = Date.now() + Math.max(this.o.throttleBackoffMs, Number.isFinite(retryAfterMs) ? retryAfterMs : 0);
+    const until = Date.now() + Math.ceil(Math.max(this.o.throttleBackoffMs, Number.isFinite(retryAfterMs) ? retryAfterMs : 0));
     state.backoffUntil = until;
     await this.o.domainStore.updateDomain(domain, { backoffUntil: until }).catch(() => {});
   }
