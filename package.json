@@ -27,7 +27,8 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test \"test/**/*.test.ts\"",
-    "cli": "tsx src/cli.ts"
+    "cli": "tsx src/cli.ts",
+    "eval": "tsx eval/run.ts"
   },
   "dependencies": {
     "ai": "^7.1.1",

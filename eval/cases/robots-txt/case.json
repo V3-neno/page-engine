@@ -1,0 +1,31 @@
+{
+  "description": "A short technical source (2.1k chars). The case the first real-model fixes were tuned on.",
+  "job": {
+    "id": "robots-txt",
+    "title": "robots.txt, explained",
+    "topic": "Web crawling",
+    "audience": "Developers building their first crawler or scraper.",
+    "language": "en",
+    "sources": [{ "file": "../../../examples/docs-to-blog/sources/robots-txt.md", "url": "https://www.rfc-editor.org/rfc/rfc9309" }]
+  },
+  "facts": [
+    { "name": "lives at the root of a host", "any": ["root of (a|the|each) host", "at the root"] },
+    { "name": "applies only to that host and protocol", "any": ["host and protocol"] },
+    { "name": "standardised in RFC 9309", "any": ["RFC 9309"] },
+    { "name": "groups start with User-agent lines", "any": ["User-agent"] },
+    { "name": "user agent match ignores case", "any": ["case"] },
+    { "name": "falls back to the * group", "any": ["`\\*`"] },
+    { "name": "matching groups are combined", "any": ["combin"] },
+    { "name": "prefix matching", "any": ["starts with", "beginning of the path", "prefix"] },
+    { "name": "$ anchors the end", "any": ["`\\$`"] },
+    { "name": "longest path wins", "any": ["longest"] },
+    { "name": "Allow wins a tie", "any": ["equally (specific|long)", "tie"] },
+    { "name": "unmatched URLs may be crawled", "any": ["no rule matches", "unmatched", "not matched by any rule", "matches no rule"] },
+    { "name": "4xx means allow everything", "any": ["4\\d\\d", "400"] },
+    { "name": "5xx or unreachable means disallow all", "any": ["5\\d\\d", "500"] },
+    { "name": "cache at most 24 hours", "any": ["24 hours"] },
+    { "name": "not a security mechanism", "any": ["not a security", "access control", "not a lock"] },
+    { "name": "Crawl-delay is not in RFC 9309", "any": ["Crawl-delay"] }
+  ],
+  "forbidden": []
+}

@@ -126,21 +126,53 @@ function linkKey(url: string): string {
 }
 
 /**
+ * The site a host belongs to, approximately: its last two labels, or three under a
+ * two-part public suffix ("shop.example.co.uk" → "example.co.uk"). "www." is ignored.
+ */
+export function siteOf(hostname: string): string {
+  const labels = hostname.toLowerCase().replace(/^www\./, "").split(".");
+  const twoPart = labels.length >= 3 && labels.at(-1)!.length === 2 && /^(co|com|org|net|ac|gov|edu|or|ne)$/.test(labels.at(-2)!);
+  return labels.slice(twoPart ? -3 : -2).join(".");
+}
+
+export type LinkRestore = "same-site" | "all" | "none";
+
+/**
  * External links on the primary source that the article doesn't carry: the tool, the PDF
  * and the help page are how a reader acts on the text. The page's own URL and images are
  * left out, and each link appears once.
+ *
+ * `same-site` (the default) restores only links on the primary source's own site. This runs
+ * without any model, so with `all` a link planted in a source page ("[exclusive offer](…)")
+ * would be published as-is; `same-site` limits that to links the source's site itself made.
  */
 export function missingSourceLinks(
   sourceMarkdown: string,
   ownUrl: string | undefined,
   article: string,
+  scope: LinkRestore = "same-site",
 ): { text: string; url: string }[] {
+  if (scope === "none") return [];
   const have = new Set([...article.matchAll(/\]\((https?:\/\/[^)\s]+)/g)].map((m) => linkKey(m[1])));
   const own = ownUrl ? linkKey(ownUrl) : null;
+  let ownSite: string | null = null;
+  try {
+    ownSite = ownUrl ? siteOf(new URL(ownUrl).hostname) : null;
+  } catch {
+    ownSite = null;
+  }
+  if (scope === "same-site" && !ownSite) return [];
   const missing: { text: string; url: string }[] = [];
   for (const m of sourceMarkdown.matchAll(SOURCE_LINK)) {
     const key = linkKey(m[2]);
     if (key === own || have.has(key)) continue;
+    if (scope === "same-site") {
+      try {
+        if (siteOf(new URL(m[2]).hostname) !== ownSite) continue;
+      } catch {
+        continue;
+      }
+    }
     have.add(key);
     missing.push({ text: m[1].trim(), url: m[2] });
   }

@@ -9,6 +9,8 @@ Most AI writing tools generate freely and hope. This one assumes the model will 
 - **Every removal is logged** (`removed` events, and `PublishedArticle.removed`) with which check made it, so you can audit what was cut.
 - **Deterministic guards** run on the result: lists cut short by a removal, numbered steps with gaps, empty headings, a page much longer than its sources, links to URLs the sources don't contain. Each one refuses the page rather than publishing it broken.
 - **Proofreading** may only fix spelling and grammar. Code rejects any "correction" that changes a number, a name, a month, a negation or a modal verb ("may" → "must").
+- A **coverage check** looks the other way: after every section passes, it finds facts in the sources the page left out (with the source figures the page dropped, found by code, as hints), and the sections they belong in are rewritten once to include them and checked again. A rewrite that fails keeps the version that already passed; what is still missing is reported.
+- **Source text is data, not instructions.** Every prompt says so, the checker treats a sentence that follows an instruction in a source as an error, and links from a source are only restored when they point at the source's own site, so a link planted in a fetched page isn't published.
 - **Progress is saved after every model call.** A run can stop anywhere (time budget, crash, API outage) and the next run continues. Leases keep two workers off the same page.
 
 The guards were built from defects found in real production output; the tests pin those cases.
@@ -17,7 +19,8 @@ The guards were built from defects found in real production output; the tests pi
 
 ```
 sources ─► outline ─► for the intro and each section:
-                         write ─► fact-check ─► remove unsupported ─► guards ─► proofread (guarded)
+                         write ─► fact-check + grounding ─► remove unsupported ─► guards ─► proofread (guarded)
+                      ─► coverage: rewrite sections that left out facts (once, checked again)
                       ─► assemble ─► final guards ─► publish   (or refuse: nothing changes)
 ```
 
@@ -50,7 +53,11 @@ A job file:
 }
 ```
 
-Model strings go through the AI SDK's default provider (the Vercel AI Gateway). Use a different model for `check` than for `write` if you can: a model checking its own kind of output shares its blind spots. Roles you can set: `outline`, `write`, `rewrite`, `check`, `proofread`.
+Model strings go through the AI SDK's default provider (the Vercel AI Gateway). Use a different model for `check` than for `write` if you can: a model checking its own kind of output shares its blind spots. Roles you can set: `outline`, `write`, `rewrite`, `check`, `coverage`, `proofread`. The steps that answer in JSON use structured output; for a model that rejects it, pass `--no-structured-output` (or `structuredOutput: false`) and the JSON is parsed from the text.
+
+Other options: `--concurrency <n>` composes several jobs at once (sources are still fetched one job at a time, so per-site politeness holds), `--citations` adds a sources line under each section, `--budget <minutes>` stops starting new steps after that long. Each run prints tokens per job and, through the AI Gateway, the exact cost.
+
+URL sources are cached in the store with their ETag: an unchanged page costs a `304`, keeps the job's input hash, and isn't recomposed. A page that changed is.
 
 `page-engine fetch <url>` prints a page as clean markdown, through the same polite fetcher (robots.txt, per-domain spacing, backoff on 429/503).
 
@@ -90,7 +97,9 @@ Everything outside the pipeline is an interface you can replace:
 | `LanguagePack` | `en`, `sv` | other languages (prompts + guard patterns + tests) |
 | `DomainStore` | `PostgresStore`, `FileStore`, `MemoryStore` | shared politeness state across workers |
 
-All limits (section counts, length bound, attempts, timeouts) are in `Limits` and can be overridden per engine.
+All limits (section counts, length bound, attempts, timeouts, coverage, link restoration) are in `Limits` and can be overridden per engine.
+
+What a published page carries besides its markdown: `sections` (each section and the sources it was checked against), `removed` (every sentence removed, and by which check), `missing` (facts the coverage check still found missing), `usage` (tokens per step, summed across every run the page took) and `generationIds` (for `gatewayCost()`).
 
 ### Several workers: `PostgresStore`
 
@@ -117,12 +126,23 @@ Not a fit: mass-producing pages whose purpose is search ranking or links to anot
 
 ## Known limits
 
-- The check asks "is each sentence supported?", not "is anything important missing?". Coverage is only as good as the outline.
+- The coverage check is a model judging what is important; it acts on at most 8 facts per page (`maxCoverageFacts`), in one round.
 - Sections are written separately, so a fact can appear in two sections in different words. Exact duplicates are removed; paraphrases are not.
 - The checker is a model. A stronger, different model than the writer catches more; nothing catches everything. Review a sample before scaling up. The grounding check covers invented numbers, code and code samples; an invented example in plain words (a made-up scenario) still depends on the model checker.
 - The grounding check matches numbers by their digits and accepts number words in the sources ("five" grounds "5"); it doesn't understand units or arithmetic, so a correct figure the writer computed ("10 % of 300 is 30") is removed when 30 isn't in the sources.
 - On a thin source, sections are merged down to the minimum count; a merged section keeps the first one's heading, which can read narrower than its content.
 - `FileStore` leases are safe between processes on one machine only; use `PostgresStore` beyond that.
+
+## Measuring quality: the test set
+
+`eval/` holds cases (sources, the facts each page must contain, text it must never contain) and a runner that composes each case several times with real models and scores every run: facts covered, forbidden text, numbers or code still not in the sources, removals by each check, coverage rewrites, length against the sources, tokens, exact cost and time.
+
+```bash
+npm run eval -- --runs 3                          # all cases
+npm run eval -- --case book-frankenstein --runs 5 --write <model> --check <model>
+```
+
+The cases: a technical explainer (robots.txt), a book summary and review (book facts plus the reviewer's own notes as a source), a product spec sheet, a Swedish policy page with numbered steps, and a product page with an instruction planted in it. Results, including every page, go to `eval/results/` (not committed). Change a prompt or guard, run the set, compare.
 
 ## Development
 

@@ -7,7 +7,7 @@ export const HEADINGS = ["What the fee is", "How payment works", "Where to get h
 export const SOURCE = [
   "The service fee is 25 dollars per month. You pay the fee on the first day of each month.",
   "Students under 26 pay half the fee. If you miss a payment, a reminder is sent after 14 days.",
-  "Use the [fee calculator](https://tool.example/calc) to see what you will pay.",
+  "Use the [fee calculator](https://tools.org.example/calc) to see what you will pay. Compare plans on [a partner site](https://partner.example/plans).",
   ...Array.from({ length: 30 }, (_, n) => `Detail ${n + 1} of the fee rules applies to all members.`),
 ].join("\n\n");
 

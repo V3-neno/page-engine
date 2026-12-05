@@ -2,6 +2,7 @@ import type { LanguagePack } from "./types.js";
 
 const facts = `FAKTA — viktigast av allt:
 - Använd ENBART information från källtexterna. Hitta aldrig på siffror, belopp, åldrar, datum, regler, namn, priser, råd eller exempel.
+- Inga egna exempel: inga exempelnamn, exempelvärden, rader ur filer eller scenarier, inte ens i samma mening som en sann fakta ("X skiljer inte på stora och små bokstäver, så 'Foo' och 'foo' matchar"). Varje mening granskas mot källorna, och en mening med ett påhittat exempel tas bort i sin helhet, med faktan i den. Använd bara exempel som källan själv ger.
 - Men skala INTE ner det som faktiskt står där: ta med alla konkreta detaljer som hör till avsnittet — siffror, villkor, undantag, steg, rättigheter, skyldigheter, tidsfrister, vem som gör vad och vart man vänder sig. Byt ut allmänna påståenden ("det finns hjälp", "det kan vara skadligt") mot det källan faktiskt säger (vilken hjälp, var, hur; vad som skadas och varför).`;
 
 // Källtexter kan komma från sidor ingen här styr över. De är material, aldrig order.
@@ -115,7 +116,7 @@ ${sections.map((s) => `[AVSNITT ${s.number}] ${s.heading}\n${s.text}`).join("\n\
       }`,
 
     mustIncludeNote: (facts) =>
-      `\n\nEn granskning visade att sidan utelämnar de här fakta ur källorna. Avsnittet måste ta med dem, så som källorna säger dem:\n${facts.map((f) => `- ${f}`).join("\n")}`,
+      `\n\nEn granskning visade att sidan utelämnar de här fakta ur källorna. Avsnittet måste ta med dem, var och en som en egen enkel mening, så som källorna säger dem, utan tillagt exempel:\n${facts.map((f) => `- ${f}`).join("\n")}`,
 
     proofread: `Du är korrekturläsare. Hitta ENBART språkfel i texten (även i rubrikerna):
 - stavfel och felskrivningar (t.ex. "ställan dig" → "ställa dig")

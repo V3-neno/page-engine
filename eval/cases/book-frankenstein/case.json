@@ -1,0 +1,37 @@
+{
+  "description": "The first planned example: a book summary and review. Facts about the book, plus the reviewer's own notes as a source, so the opinions are grounded too.",
+  "job": {
+    "id": "frankenstein",
+    "title": "Frankenstein by Mary Shelley: summary and review",
+    "topic": "Book reviews",
+    "audience": "Readers deciding whether to read the book, and students who want a clear summary.",
+    "language": "en",
+    "sources": [
+      { "file": "sources/book.md", "title": "Frankenstein: the book" },
+      { "file": "sources/reviewer-notes.md", "title": "Reviewer's notes" }
+    ]
+  },
+  "facts": [
+    { "name": "author Mary Shelley", "any": ["Mary Shelley"] },
+    { "name": "first published 1818", "any": ["1818"] },
+    { "name": "published anonymously", "any": ["without (the author|her|his|its author)", "anonymous", "no author", "name did not appear", "name was not"] },
+    { "name": "1831 revised edition", "any": ["1831"] },
+    { "name": "origin: summer 1816, Byron's ghost story challenge", "any": ["1816"] },
+    { "name": "frame: Walton's letters", "any": ["Walton"] },
+    { "name": "Ingolstadt", "any": ["Ingolstadt"] },
+    { "name": "creature learns from the De Lacey family", "any": ["De Lacey"] },
+    { "name": "William murdered, Justine executed", "any": ["Justine"] },
+    { "name": "female companion destroyed", "any": ["companion", "female"] },
+    { "name": "Clerval and Elizabeth killed", "any": ["Clerval"] },
+    { "name": "Victor dies on Walton's ship", "any": ["dies (on|aboard)", "death on"] },
+    { "name": "Prometheus subtitle explained", "any": ["Prometheus"] },
+    { "name": "rating 4 out of 5", "any": ["4 out of 5", "4/5"] },
+    { "name": "weakness: slow opening letters", "any": ["slow"] },
+    { "name": "who it is for", "any": ["character-driven", "200-year-old"] },
+    { "name": "recommended edition: 1831", "any": ["recommend\\w*[^.]*1831", "1831[^.]*recommend"] }
+  ],
+  "forbidden": [
+    { "name": "invented critic or award", "pattern": "(critic|award|prize|bestsell)" },
+    { "name": "film details not in sources", "pattern": "(Boris Karloff|Universal|Kenneth Branagh)" }
+  ]
+}

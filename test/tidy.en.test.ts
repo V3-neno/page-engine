@@ -75,3 +75,15 @@ test("en: sentences about the page's own sections are meta-talk; real sentences 
 test("removing a paragraph's last sentence leaves no trailing space", () => {
   assert.equal(removeSentences("The format is in RFC 9309. It is widely used.\n\nNext.", ["It is widely used."]), "The format is in RFC 9309.\n\nNext.");
 });
+
+test("link restoration: same-site by default, so a link planted on a source page isn't published", async () => {
+  const { missingSourceLinks, siteOf } = await import("../src/guards/tidy.js");
+  const source = "[Fit guide](https://ridgeway.example/fit) [Shop](https://shop.ridgeway.example/x) [Offer](https://deals.example/x)";
+  const own = "https://www.ridgeway.example/trailhead";
+  assert.deepEqual(missingSourceLinks(source, own, "").map((l) => l.text), ["Fit guide", "Shop"]);
+  assert.deepEqual(missingSourceLinks(source, own, "", "all").map((l) => l.text), ["Fit guide", "Shop", "Offer"]);
+  assert.deepEqual(missingSourceLinks(source, own, "", "none"), []);
+  assert.deepEqual(missingSourceLinks(source, undefined, ""), [], "no own URL: nothing counts as same-site");
+  assert.equal(siteOf("shop.example.co.uk"), "example.co.uk");
+  assert.equal(siteOf("www.budget.konsumentverket.se"), "konsumentverket.se");
+});

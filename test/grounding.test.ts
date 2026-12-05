@@ -75,3 +75,13 @@ test("a code block copied from the source is grounded", () => {
   const sources = [{ markdown: "Example:\n\n```\nUser-agent: *\nDisallow: /tmp/\n```" }];
   assert.deepEqual(ungroundedSentences("```\nUser-agent: *\nDisallow: /tmp/\n```", sources, en), []);
 });
+
+test("a range pattern like 4xx is grounded by a matching source number, not read as the number 4", () => {
+  // Found by the test set: "**A 4xx response (status codes 400 to 499):**" was removed every run
+  assert.deepEqual(ungroundedSentences("**A 4xx response (status codes 400 to 499):** no restrictions apply.", robots, en), []);
+  assert.deepEqual(ungroundedSentences("A 5xx response means a complete disallow.", robots, en), []);
+  assert.deepEqual(ungroundedSentences("A 3xx redirect is followed.", robots, en).map((u) => u.tokens), [["3xx"]], "no 3xx number in the source");
+  assert.deepEqual(ungroundedSentences("It is 10x faster.", robots, en).map((u) => u.tokens), [["10x"]], "an invented multiplier is still caught");
+  assert.deepEqual(ungroundedSentences("It weighs 940g.", [{ markdown: "Weight: 940 g" }], en), [], "a unit glued to a number is checked as the number");
+  assert.deepEqual(ungroundedSentences("It weighs 950g.", [{ markdown: "Weight: 940 g" }], en).map((u) => u.tokens), [["950"]]);
+});

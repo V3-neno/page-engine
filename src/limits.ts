@@ -38,6 +38,12 @@ export interface Limits {
 
   proofread: boolean;
   /**
+   * Links on the primary source that the page lost are added back under a links heading:
+   * "same-site" (only links to the source's own site), "all", or "none". No model judges this
+   * step, so "all" would also publish a link planted in a source page.
+   */
+  restoreLinks: "same-site" | "all" | "none";
+  /**
    * After every section is checked, one call looks for facts in the sources the page left
    * out; the sections they belong to are rewritten once to include them (and checked again).
    */
@@ -71,6 +77,7 @@ export const DEFAULT_LIMITS: Limits = {
   lengthFactor: 2,
   lengthHeadroom: 5_000,
   proofread: true,
+  restoreLinks: "same-site",
   coverage: true,
   maxCoverageFacts: 8,
   proofreadPieceChars: 2_500,

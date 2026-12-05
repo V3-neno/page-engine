@@ -546,8 +546,12 @@ export class Engine {
         ? `## ${lang.readMoreHeading}\n\n${related.map((r) => `- [${r.title}](${r.path})${r.description ? ` – ${r.description}` : ""}`).join("\n")}`
         : "";
     const body = [intro.markdown, ...done.map((s) => s.markdown)].join("\n\n");
-    // Links the primary source has and the page lost (a tool, a PDF, a help page) go back in
-    const linkBlock = linksSection(missingSourceLinks(primary.markdown, primary.url, `${body}\n\n${readMore}`), lang.linksHeading);
+    // Links the primary source has and the page lost (a tool, a PDF, a help page) go back in,
+    // by default only those on the source's own site (no model judges this step)
+    const linkBlock = linksSection(
+      missingSourceLinks(primary.markdown, primary.url, `${body}\n\n${readMore}`, L.restoreLinks),
+      lang.linksHeading,
+    );
     const article = tidyAfterRemoval(dedupeSentences([body, linkBlock, readMore].filter(Boolean).join("\n\n"), lang), lang);
 
     if (article.length < L.minArticleChars) return fail(`too short (${article.length} characters)`);

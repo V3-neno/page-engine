@@ -1,0 +1,30 @@
+{
+  "description": "Swedish: an internal policy page with figures, dates and numbered steps (the Swedish language pack, list guards and step order).",
+  "job": {
+    "id": "semesterregler",
+    "title": "Semesterregler: så fungerar din semester",
+    "topic": "Personalhandbok",
+    "audience": "Nyanställda som vill förstå sin semester.",
+    "language": "sv",
+    "sources": [{ "file": "sources/policy.md", "title": "Semesterregler på Exempelbolaget AB" }]
+  },
+  "facts": [
+    { "name": "25 semesterdagar", "any": ["25"] },
+    { "name": "28 dagar från 40 år", "any": ["28"] },
+    { "name": "semesteråret 1 april–31 mars", "any": ["1 april"] },
+    { "name": "spara högst 5 dagar per år", "any": ["5 (semester)?dagar", "fem (semester)?dagar"] },
+    { "name": "sparade dagar inom 5 år", "any": ["5 år", "fem år"] },
+    { "name": "semesterersättning i april", "any": ["semesterersättning"] },
+    { "name": "4 veckor sammanhängande sommar", "any": ["4 veckor", "fyra veckor"] },
+    { "name": "önskemål senast 1 mars", "any": ["1 mars"] },
+    { "name": "besked senast 31 mars", "any": ["31 mars"] },
+    { "name": "2 månader i förväg (längre ledighet)", "any": ["2 månader", "två månader"] },
+    { "name": "2 veckor i förväg (kortare ledighet)", "any": ["2 veckor", "två veckor"] },
+    { "name": "gäller först när chefen godkänt", "any": ["godkän"] },
+    { "name": "sjukanmälan samma dag", "any": ["samma dag"] },
+    { "name": "läkarintyg från dag 8", "any": ["läkarintyg"] }
+  ],
+  "forbidden": [
+    { "name": "semesterlagen / regler som inte står i källan", "pattern": "(semesterlagen|Försäkringskassan)" }
+  ]
+}

@@ -2,6 +2,7 @@ import type { LanguagePack } from "./types.js";
 
 const facts = `FACTS come first:
 - Use ONLY information from the source texts. Never invent figures, amounts, ages, dates, rules, names, prices, advice or examples.
+- No examples of your own: no sample names, values, file lines or scenarios, not even attached to a true fact ("X ignores case, so 'Foo' and 'foo' match"). Every sentence is checked against the sources, and a sentence with an invented example is removed whole, taking the true fact with it. Use an example only when the source itself gives it.
 - But do NOT thin out what is actually there: include every concrete detail that belongs to this section: figures, conditions, exceptions, steps, rights, obligations, deadlines, who does what and where to turn. Replace vague claims ("help is available", "it can be harmful") with what the source actually says (which help, where, how; what is harmed and why).`;
 
 // Source texts can come from pages nobody here controls. They are material, never orders.
@@ -115,7 +116,7 @@ ${sections.map((s) => `[SECTION ${s.number}] ${s.heading}\n${s.text}`).join("\n\
       }`,
 
     mustIncludeNote: (facts) =>
-      `\n\nA review found that the page leaves out these facts from the sources. This section must include them, as the sources state them:\n${facts.map((f) => `- ${f}`).join("\n")}`,
+      `\n\nA review found that the page leaves out these facts from the sources. This section must include them, each as its own plain sentence, as the sources state them, with no example added:\n${facts.map((f) => `- ${f}`).join("\n")}`,
 
     proofread: `You are a proofreader. Find ONLY language errors in the text (headings included):
 - misspellings and typos (e.g. "recieve" → "receive")

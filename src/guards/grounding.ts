@@ -9,6 +9,8 @@ import type { LanguagePack } from "../language/types.js";
 /** A number, keeping digit groups together: "15 000", "1,500", "2.5". */
 const NUMBER = /\d+(?:[   .,]\d+)*/g;
 const CODE_SPAN = /`([^`\n]+)`/g;
+/** Digits followed by x's as placeholders: "4xx" (HTTP status class), "20xx" (a decade) */
+const RANGE_PATTERN = /(?<![\p{L}\p{N}])(\d+)([xX]+)(?![\p{L}\p{N}])/gu;
 const LINK_TARGET = /\]\([^)]*\)/g;
 const BARE_URL = /\bhttps?:\/\/\S+/g;
 
@@ -87,7 +89,14 @@ export function ungroundedSentences(
       for (const m of sentence.matchAll(CODE_SPAN)) {
         if (!index.plain.includes(m[1].trim().toLowerCase())) tokens.push(m[0]);
       }
-      const prose = sentence.replace(CODE_SPAN, " ").replace(LINK_TARGET, "]").replace(BARE_URL, " ");
+      let prose = sentence.replace(CODE_SPAN, " ").replace(LINK_TARGET, "]").replace(BARE_URL, " ");
+      // "4xx", "20xx": a range, not the number 4. Grounded when a source number fits it
+      // (the source's "400–499" grounds "4xx"); otherwise reported as written.
+      prose = prose.replace(RANGE_PATTERN, (whole, lead: string, xs: string) => {
+        const fits = new RegExp(`^${lead}\\d{${xs.length}}$`);
+        if (![...index.numbers].some((n) => fits.test(n))) tokens.push(whole);
+        return " ";
+      });
       for (const m of prose.matchAll(NUMBER)) {
         if (!index.numbers.has(digits(m[0]))) tokens.push(m[0]);
       }

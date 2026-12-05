@@ -24,7 +24,8 @@ test("publishes a checked page: invented claims and unknown links removed, lost 
   assert.ok(!md.includes(INVENTED), "the unsupported sentence is gone");
   assert.ok(!md.includes("spam.example"), "a link the sources don't contain is unlinked");
   assert.ok(md.includes("See a blog for tips."));
-  assert.match(md, /## Links and tools\n\n- \[fee calculator\]\(https:\/\/tool\.example\/calc\)/);
+  assert.match(md, /## Links and tools\n\n- \[fee calculator\]\(https:\/\/tools\.org\.example\/calc\)/);
+  assert.ok(!md.includes("partner.example"), "a link to another site is not restored");
   assert.match(md, /## Read more\n\n- \[Cancelling\]\(\/guides\/cancelling\) – How to leave/);
   for (const h of HEADINGS) assert.ok(md.includes(`## ${h}`));
   assert.equal(publisher.published[0].stats.removedSentences, 1);
