@@ -1,12 +1,21 @@
 import type { DomainRecord, DomainStore } from "../fetch/polite-fetch.js";
 import type { Draft, Hold, PublishedArticle, Publisher, Store } from "../types.js";
+import type { CachedSource, SourceCache } from "../sources/sources.js";
 
 /** Keeps everything in memory. For tests and one-off scripts: nothing survives the process. */
-export class MemoryStore implements Store, DomainStore {
+export class MemoryStore implements Store, DomainStore, SourceCache {
   readonly drafts = new Map<string, Draft>();
   readonly holds = new Map<string, Hold>();
   readonly leases = new Map<string, { owner: string; until: number }>();
   readonly domains = new Map<string, DomainRecord>();
+  readonly sources = new Map<string, CachedSource>();
+
+  async getSource(url: string) {
+    return this.sources.get(url) ?? null;
+  }
+  async setSource(url: string, entry: CachedSource) {
+    this.sources.set(url, entry);
+  }
 
   async getDraft(id: string) {
     const d = this.drafts.get(id);

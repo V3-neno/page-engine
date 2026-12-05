@@ -10,8 +10,8 @@ import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
 import type { LanguagePack } from "./language/types.js";
 import { resolveLimits, type Limits } from "./limits.js";
-import { checkStep, outlineStep, proofreadPiece, splitIntoPieces, writeStep, type StepContext } from "./steps/steps.js";
-import { expandToCodeBlocks, ungroundedSentences } from "./guards/grounding.js";
+import { checkStep, coverageStep, outlineStep, proofreadPiece, splitIntoPieces, writeStep, type StepContext } from "./steps/steps.js";
+import { expandToCodeBlocks, missingSourceTokens, ungroundedSentences } from "./guards/grounding.js";
 import { allowedExternalUrls, introIsValid, postProcess, removeSentences } from "./guards/text.js";
 import {
   dedupeSentences,
@@ -30,12 +30,15 @@ import type {
   Draft,
   DraftPart,
   Generate,
+  GenerateResult,
   Hold,
   Job,
   PublishedArticle,
   Publisher,
+  Role,
   Source,
   Store,
+  UsageByRole,
 } from "./types.js";
 import { hash } from "./util/misc.js";
 
@@ -69,6 +72,13 @@ export interface ComposeOptions {
 }
 
 class LeaseLostError extends Error {}
+
+function addUsage(into: UsageByRole, role: Role, r: GenerateResult) {
+  const u = (into[role] ??= { inputTokens: 0, outputTokens: 0, calls: 0 });
+  u.calls++;
+  u.inputTokens += r.usage?.inputTokens ?? 0;
+  u.outputTokens += r.usage?.outputTokens ?? 0;
+}
 
 export function createEngine(options: EngineOptions): Engine {
   return new Engine(options);
@@ -107,7 +117,7 @@ export class Engine {
     const { store } = this.options;
     const L = this.limits;
     const inputHash = this.inputHash(job);
-    const result: ComposeResult = { status: "in-progress", inputHash, steps: 0, events: [], errors: [] };
+    const result: ComposeResult = { status: "in-progress", inputHash, steps: 0, usage: {}, generationIds: [], events: [], errors: [] };
     const event = (type: string, detail?: string) => {
       result.events.push(detail === undefined ? { type } : { type, detail });
       this.options.onEvent?.(job.id, type, detail);
@@ -116,7 +126,7 @@ export class Engine {
     // A budget no step fits into would return "in progress" forever without doing anything
     if (run.budgetMs !== undefined) {
       // The longest step plus its headroom must fit with time to spare, or no step ever starts
-      const longest = Math.max(L.timeouts.outline, L.timeouts.write, L.timeouts.check, L.timeouts.proofreadPiece) + 2 * HEADROOM_MS;
+      const longest = Math.max(...Object.values(L.timeouts)) + 2 * HEADROOM_MS;
       if (!(run.budgetMs >= longest)) {
         throw new Error(`budgetMs must be at least ${longest} (the longest step's timeout plus headroom, with time to spare), got ${run.budgetMs}`);
       }
@@ -147,6 +157,16 @@ export class Engine {
       let draft = await store.getDraft(job.id);
       // A draft for these inputs is continued (also a forced run that was interrupted)
       if (!draft || draft.inputHash !== inputHash) draft = { inputHash };
+      const saved = draft;
+      // Usage is counted for this run, and in the draft so it adds up across runs
+      const record = (role: Role, r: GenerateResult) => {
+        addUsage(result.usage, role, r);
+        addUsage((saved.usage ??= {}), role, r);
+        if (r.generationId) {
+          result.generationIds.push(r.generationId);
+          (saved.generationIds ??= []).push(r.generationId);
+        }
+      };
       const ctx = {
         job,
         own,
@@ -156,7 +176,7 @@ export class Engine {
         leaseMs,
         result,
         event,
-        step: { generate: this.options.generate, lang: this.options.language, limits: L, audience: job.audience ?? this.options.language.defaultAudience } satisfies StepContext,
+        step: { generate: this.options.generate, lang: this.options.language, limits: L, audience: job.audience ?? this.options.language.defaultAudience, record } satisfies StepContext,
       };
       await this.run(ctx);
     } catch (err) {
@@ -278,6 +298,7 @@ export class Engine {
     const settled = () => parts.every((p) => p.dropped || (p.checked && p.proofread));
     // A failed attempt moves on to the next part; later passes retry it. Each part has at
     // most maxPartAttempts attempts, so this many passes settle every part (time permitting).
+    for (let round = 0; round < 2; round++) {
     for (let pass = 0; pass <= L.maxPartAttempts && !settled(); pass++)
     for (let i = 0; i < parts.length; i++) {
       const part = parts[i];
@@ -291,8 +312,24 @@ export class Engine {
         part.timeouts = 0;
         event("attempt-failed", `${label}: ${why}`);
         if (part.attempts >= L.maxPartAttempts) {
-          part.dropped = true;
-          event("section-dropped", `${label}: ${why}`);
+          if (part.fallback) {
+            // A coverage rewrite that keeps failing: keep the version that already passed
+            const fb = part.fallback;
+            Object.assign(part, {
+              markdown: fb.markdown,
+              removed: fb.removed,
+              removedLog: fb.removedLog,
+              corrections: fb.corrections,
+              checked: true,
+              proofread: true,
+              fallback: undefined,
+              coverageFailed: true,
+            });
+            event("coverage-rewrite-failed", `${label}: kept the previous version`);
+          } else {
+            part.dropped = true;
+            event("section-dropped", `${label}: ${why}`);
+          }
         }
         await save();
       };
@@ -312,6 +349,7 @@ export class Engine {
             outlineSources,
             careful: part.attempts > 0,
             sourceOnly: section !== null && part.attempts === L.maxPartAttempts - 1,
+            mustInclude: part.mustInclude,
             abortSignal: signal(L.timeouts.write),
           });
         } catch (err) {
@@ -432,6 +470,62 @@ export class Engine {
       }
     }
 
+      if (!settled()) return;
+      if (round > 0 || !L.coverage || draft.coverage?.done) break;
+
+      // ── coverage: facts in the sources that the page leaves out ──
+      if (!hasTimeFor(L.timeouts.coverage + HEADROOM_MS)) return;
+      const live = parts.map((p, i) => ({ p, i })).filter(({ p, i }) => i > 0 && !p.dropped && p.markdown);
+      const pageText = [parts[0].markdown ?? "", ...live.map(({ p }) => p.markdown!)].join("\n\n");
+      let missing: { fact: string; section: number }[] | null;
+      try {
+        missing = await coverageStep(step, {
+          title: job.title,
+          sources: own,
+          sections: live.map(({ p, i }, n) => ({ number: n + 1, heading: outline[i - 1].heading, text: p.markdown! })),
+          // Figures and code from the sources that appear nowhere on the page, found by code
+          hints: missingSourceTokens(own, pageText, lang).slice(0, 20),
+          abortSignal: signal(L.timeouts.coverage),
+        });
+      } catch (err) {
+        result.errors.push(`coverage: ${(err as Error).message}`);
+        draft.coverageErrors = (draft.coverageErrors ?? 0) + 1;
+        if (draft.coverageErrors < L.maxApiErrors) {
+          await save();
+          return;
+        }
+        missing = null; // give up on coverage; what is checked still publishes
+      }
+      if (!missing || missing.length === 0) {
+        draft.coverage = { done: true, missing: [] };
+        event("coverage", missing ? "nothing important missing" : "skipped: no usable answer");
+        await save();
+        break;
+      }
+      draft.coverage = { done: true, missing: missing.map((m) => ({ fact: m.fact, section: live[m.section - 1].i })) };
+      const byPart = new Map<number, string[]>();
+      for (const m of draft.coverage.missing) byPart.set(m.section, [...(byPart.get(m.section) ?? []), m.fact]);
+      for (const [i, facts] of byPart) {
+        const part = parts[i];
+        part.fallback = { markdown: part.markdown!, removed: part.removed, removedLog: part.removedLog, corrections: part.corrections };
+        Object.assign(part, {
+          mustInclude: facts,
+          markdown: undefined,
+          checked: false,
+          proofread: false,
+          attempts: 0,
+          timeouts: 0,
+          proofAttempts: 0,
+          proofPieces: undefined,
+          proofNext: undefined,
+          corrections: 0,
+        });
+      }
+      for (const m of draft.coverage.missing) event("missing", `${outline[m.section - 1].heading}: ${m.fact}`);
+      event("coverage", `${missing.length} missing fact(s); rewriting ${byPart.size} section(s)`);
+      await save();
+    }
+
     // ── publish: only once every part has passed or been dropped ──
     if (parts.some((p) => !p.dropped && !(p.checked && p.proofread))) return;
     const intro = parts[0];
@@ -474,6 +568,16 @@ export class Engine {
       removed: parts.flatMap((p, i) =>
         (p.dropped ? [] : (p.removedLog ?? [])).map((r) => ({ section: i === 0 ? "intro" : outline[i - 1].heading, ...r })),
       ),
+      sections: parts
+        .slice(1)
+        .map((p, n) => ({ p, s: outline[n] }))
+        .filter(({ p }) => p.checked && p.markdown)
+        .map(({ s }) => ({ heading: s.heading, sources: s.sources })),
+      missing: (draft.coverage?.missing ?? [])
+        .filter((m) => parts[m.section].coverageFailed || parts[m.section].dropped)
+        .map((m) => m.fact),
+      usage: draft.usage ?? {},
+      generationIds: draft.generationIds ?? [],
       stats: {
         sections: done.length,
         droppedSections: parts.filter((p) => p.dropped).length,

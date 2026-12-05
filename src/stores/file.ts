@@ -3,6 +3,8 @@ import { link, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/prom
 import { join } from "node:path";
 import type { DomainRecord, DomainStore } from "../fetch/polite-fetch.js";
 import type { Draft, Hold, Store } from "../types.js";
+import type { CachedSource, SourceCache } from "../sources/sources.js";
+import { hash } from "../util/misc.js";
 import { sleep } from "../util/misc.js";
 
 interface Lock {
@@ -19,6 +21,7 @@ const code = (err: unknown) => (err as NodeJS.ErrnoException).code;
  * Keeps drafts, holds, leases and fetch politeness state as JSON files in one directory:
  *
  *   <dir>/drafts/<id>.json   <dir>/holds/<id>.json   <dir>/locks/<id>.lock   <dir>/domains.json
+ *   <dir>/sources/<url hash>.json (fetched pages, for conditional requests)
  *
  * For processes on ONE machine. Every file is written to a temporary name and then moved
  * into place, so a reader never sees half a file. A lock is created with its contents in one
@@ -29,7 +32,7 @@ const code = (err: unknown) => (err as NodeJS.ErrnoException).code;
  * in the instant before it notices; `domains.json` updates from separate processes can
  * overwrite each other (politeness state only). For several machines, use PostgresStore.
  */
-export class FileStore implements Store, DomainStore {
+export class FileStore implements Store, DomainStore, SourceCache {
   /** Serialises this process's read-modify-write updates of domains.json */
   private domainQueue: Promise<unknown> = Promise.resolve();
 
@@ -174,6 +177,13 @@ export class FileStore implements Store, DomainStore {
     const current = await this.read<Lock>(aside).catch(() => null);
     if (current && current.owner !== owner) await link(aside, path).catch(() => {}); // not ours: put it back
     await rm(aside, { force: true });
+  }
+
+  getSource(url: string): Promise<CachedSource | null> {
+    return this.read<CachedSource>(join(this.dir, "sources", `${hash(url)}.json`));
+  }
+  setSource(url: string, entry: CachedSource): Promise<void> {
+    return this.write(join(this.dir, "sources", `${hash(url)}.json`), entry);
   }
 
   private domainsPath() {

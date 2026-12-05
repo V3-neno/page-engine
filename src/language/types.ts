@@ -34,6 +34,16 @@ export interface LanguagePack {
     briefNote(chars: number): string;
     /** Added to a section prompt on its last attempt, after two failed fact-checks */
     sourceOnlyNote: string;
+    /** Finds facts in the sources the page leaves out. JSON: {"missing": [{"fact", "section"}]} */
+    coverage(o: { audience: string; maxFacts: number }): string;
+    coverageUser(o: {
+      title: string;
+      sourceBlock: string;
+      sections: { number: number; heading: string; text: string }[];
+      hints: string[];
+    }): string;
+    /** Added to a section prompt when the coverage check found facts this section must include */
+    mustIncludeNote(facts: string[]): string;
     /** Proofreading prompt. Leave out to skip proofreading for this language. */
     proofread?: string;
   };

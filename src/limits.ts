@@ -37,9 +37,16 @@ export interface Limits {
   lengthHeadroom: number;
 
   proofread: boolean;
+  /**
+   * After every section is checked, one call looks for facts in the sources the page left
+   * out; the sections they belong to are rewritten once to include them (and checked again).
+   */
+  coverage: boolean;
+  /** Most missing facts acted on per page */
+  maxCoverageFacts: number;
   proofreadPieceChars: number;
 
-  timeouts: { outline: number; write: number; check: number; proofreadPiece: number };
+  timeouts: { outline: number; write: number; check: number; proofreadPiece: number; coverage: number };
 }
 
 export const DEFAULT_LIMITS: Limits = {
@@ -64,8 +71,10 @@ export const DEFAULT_LIMITS: Limits = {
   lengthFactor: 2,
   lengthHeadroom: 5_000,
   proofread: true,
+  coverage: true,
+  maxCoverageFacts: 8,
   proofreadPieceChars: 2_500,
-  timeouts: { outline: 90_000, write: 90_000, check: 75_000, proofreadPiece: 90_000 },
+  timeouts: { outline: 90_000, write: 90_000, check: 75_000, proofreadPiece: 90_000, coverage: 90_000 },
 };
 
 export function resolveLimits(overrides: Partial<Limits> = {}): Limits {

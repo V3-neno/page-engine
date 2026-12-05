@@ -68,11 +68,24 @@ export interface DraftPart {
   /** Proofreading in progress: the part split into pieces, and the next piece to do */
   proofPieces?: string[];
   proofNext?: number;
+  /** Facts the coverage check asked this part to include on its rewrite */
+  mustInclude?: string[];
+  /** Set when a coverage rewrite failed and the previous version was kept */
+  coverageFailed?: boolean;
+  /** The part's verified text before a coverage rewrite: restored if the rewrite fails */
+  fallback?: { markdown: string; removed?: number; removedLog?: RemovedSentence[]; corrections?: number };
 }
 
 /** Saved after every step, so a composition can stop at any point and continue later. */
 export interface Draft {
   inputHash: string;
+  /** Model usage so far, across runs */
+  usage?: UsageByRole;
+  generationIds?: string[];
+  /** The coverage round: facts found missing and the sections asked to include them */
+  coverage?: { done: boolean; missing: { fact: string; section: number }[] };
+  /** Failed coverage calls so far */
+  coverageErrors?: number;
   /** Consecutive failed outline calls (API errors, timeouts) */
   apiErrors?: number;
   outline?: OutlineSection[];
@@ -123,6 +136,10 @@ export interface PublishedArticle {
   sources: { title: string; url?: string; internalPath?: string }[];
   /** Every sentence the checks removed, per section, for auditing */
   removed: { section: string; sentence: string; by: RemovedSentence["by"] }[];
+  /** Each published section and the sources it was written and checked against (indexes into `sources`) */
+  sections: { heading: string; sources: number[] }[];
+  /** Facts from the sources the coverage check still found missing at publish (empty when coverage is off or complete) */
+  missing: string[];
   stats: {
     sections: number;
     droppedSections: number;
@@ -130,6 +147,10 @@ export interface PublishedArticle {
     corrections: number;
     sourceChars: number;
   };
+  /** Model usage for the whole composition, across every run it took */
+  usage: UsageByRole;
+  /** Provider ids of every call, to look up exact cost (see `gatewayCost`) */
+  generationIds: string[];
   publishedAt: Date;
 }
 
@@ -139,20 +160,47 @@ export interface Publisher {
 }
 
 /** Which step a model call is for, so each can use its own model and settings. */
-export type Role = "outline" | "write" | "rewrite" | "check" | "proofread";
+export type Role = "outline" | "write" | "rewrite" | "check" | "proofread" | "coverage";
+
+/** A JSON Schema (draft 7 subset) for structured answers */
+export type JsonSchema = Record<string, unknown>;
 
 export interface GenerateRequest {
   role: Role;
   instructions: string;
   prompt: string;
+  /**
+   * Set for steps that answer in JSON. A generator that supports structured output should
+   * return the parsed object as `object`; one that doesn't can ignore it, and the engine
+   * parses the JSON out of the text instead.
+   */
+  schema?: JsonSchema;
   abortSignal?: AbortSignal;
 }
 
+/** Tokens a call used. */
+export interface Usage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
+export interface GenerateResult {
+  text: string;
+  /** The parsed answer, when the request had a schema and the generator used structured output */
+  object?: unknown;
+  usage?: Partial<Usage>;
+  /** The provider's id for this call (the AI Gateway's generation id), to look up its exact cost later */
+  generationId?: string;
+}
+
 /**
- * One model call: returns the model's text. Throw on API errors and timeouts (the step is
- * retried on a later run). See `aiSdkGenerator` for the AI SDK version.
+ * One model call. Returns the text, or a `GenerateResult` with usage and structured output.
+ * Throw on API errors and timeouts (the step is retried later). See `aiSdkGenerator`.
  */
-export type Generate = (request: GenerateRequest) => Promise<string>;
+export type Generate = (request: GenerateRequest) => Promise<string | GenerateResult>;
+
+/** Usage per role, summed. Kept in the draft, so it adds up across runs. */
+export type UsageByRole = Partial<Record<Role, Usage & { calls: number }>>;
 
 export interface ComposeEvent {
   type: string;
@@ -180,6 +228,9 @@ export interface ComposeResult {
   article?: PublishedArticle;
   /** Model calls that completed a step in this run */
   steps: number;
+  /** Model usage in this run (failed calls included when the provider reported usage) */
+  usage: UsageByRole;
+  generationIds: string[];
   events: ComposeEvent[];
   errors: string[];
 }

@@ -24,6 +24,8 @@ export interface FakeOptions {
   rejectSections?: string[];
   /** Throw on the nth write call (1-based), once */
   failWriteAt?: number;
+  /** What the coverage check reports missing: [fact, section number] */
+  coverageMissing?: [string, number][];
 }
 
 export function fakeModel(o: FakeOptions = {}) {
@@ -51,6 +53,9 @@ export function fakeModel(o: FakeOptions = {}) {
         return JSON.stringify({ unsupported: Array.from({ length: 5 }, (_, n) => `${heading} rule ${n + 1} applies to every member of the plan.`) });
       }
       return JSON.stringify({ unsupported: req.prompt.includes(INVENTED) ? [INVENTED] : [] });
+    }
+    if (role === "coverage") {
+      return JSON.stringify({ missing: (o.coverageMissing ?? []).map(([fact, section]) => ({ fact, section })) });
     }
     return JSON.stringify({ corrections: [] });
   };

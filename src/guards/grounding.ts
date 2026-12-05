@@ -96,3 +96,18 @@ export function ungroundedSentences(
   }
   return out;
 }
+
+/**
+ * Numbers and code spans in the sources that appear nowhere in `text`: a cheap, exact hint
+ * for the coverage check (a figure the page dropped). Link targets and URLs are ignored.
+ */
+export function missingSourceTokens(sources: { markdown: string }[], text: string, lang: GroundingLanguage): string[] {
+  const page = sourceIndex([{ markdown: text }], lang);
+  const out = new Set<string>();
+  for (const s of sources) {
+    const md = s.markdown.replace(FENCED_BLOCK, " ").replace(LINK_TARGET, "]").replace(BARE_URL, " ");
+    for (const m of md.matchAll(CODE_SPAN)) if (!page.plain.includes(m[1].trim().toLowerCase())) out.add(m[0]);
+    for (const m of md.replace(CODE_SPAN, " ").matchAll(NUMBER)) if (!page.numbers.has(digits(m[0]))) out.add(m[0].trim());
+  }
+  return [...out];
+}

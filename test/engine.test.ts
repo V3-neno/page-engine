@@ -102,7 +102,7 @@ test("an invented example the checker waves through is removed by the grounding 
   const model = fakeModel();
   const EXAMPLE = "For example, a setting such as `fee-cap: 99` limits the fee.";
   const generate: Generate = async (req) => {
-    const text = await model.generate(req);
+    const text = (await model.generate(req)) as string;
     return req.role === "write" && text.startsWith(`## ${HEADINGS[0]}`) ? `${text} ${EXAMPLE}` : text;
   };
   const store = new MemoryStore();
