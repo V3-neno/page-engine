@@ -9,6 +9,7 @@ export { sv } from "./language/sv.js";
 
 export { FileStore } from "./stores/file.js";
 export { MemoryStore, MemoryPublisher } from "./stores/memory.js";
+export { PostgresStore, postgresSchema, type SqlQuery, type PostgresStoreOptions } from "./stores/postgres.js";
 export { MarkdownPublisher } from "./publishers/markdown.js";
 
 export { PoliteFetcher, type PoliteFetcherOptions, type PoliteFetchResult, type DomainStore, type DomainRecord } from "./fetch/polite-fetch.js";

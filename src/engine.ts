@@ -181,9 +181,11 @@ export class Engine {
 
     const hasTimeFor = (ms: number) => Date.now() + ms < ctx.deadline;
     const signal = (capMs: number) => AbortSignal.timeout(Math.max(5_000, Math.min(capMs, ctx.deadline - Date.now() - 5_000)));
+    // Renew the lease BEFORE writing: if it expired and another worker took the job, this
+    // run stops without overwriting that worker's draft
     const save = async () => {
-      await store.saveDraft(job.id, draft);
       if (!(await store.claim(job.id, ctx.leaseMs, this.owner))) throw new LeaseLostError();
+      await store.saveDraft(job.id, draft);
     };
     const fail = async (reason: string) => {
       // One retry per input (the model is nondeterministic), then hold until the inputs change

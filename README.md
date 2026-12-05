@@ -83,12 +83,27 @@ Everything outside the pipeline is an interface you can replace:
 | Interface | Ships with | Write your own for |
 |---|---|---|
 | `Generate` | `aiSdkGenerator` (any AI SDK provider) | another SDK, a local model, caching |
-| `Store` | `FileStore`, `MemoryStore` | Postgres/Redis (needed for workers on several machines) |
+| `Store` | `PostgresStore`, `FileStore`, `MemoryStore` | Redis, DynamoDB, … |
 | `Publisher` | `MarkdownPublisher`, `MemoryPublisher` | a CMS, a database, a git commit, a webhook |
 | `LanguagePack` | `en`, `sv` | other languages (prompts + guard patterns + tests) |
-| `DomainStore` | `FileStore`, `MemoryStore` | shared politeness state across workers |
+| `DomainStore` | `PostgresStore`, `FileStore`, `MemoryStore` | shared politeness state across workers |
 
 All limits (section counts, length bound, attempts, timeouts) are in `Limits` and can be overridden per engine.
+
+### Several workers: `PostgresStore`
+
+`FileStore` is for one machine. When pages are composed by several processes (a scheduled function plus a long-running backfill worker, or workers on different machines), use `PostgresStore`: every worker pointing at the same database shares drafts, holds, leases and fetch politeness state. It's also the store to use on serverless platforms, which have no persistent disk.
+
+```ts
+import pg from "pg";
+import { PostgresStore } from "page-engine";
+
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+const store = new PostgresStore((text, params) => pool.query(text, params).then((r) => r.rows));
+await store.ensureSchema(); // or run postgresSchema() in your own migrations
+```
+
+It takes any driver through a one-line query function (`pg`, `postgres.js`, `@neondatabase/serverless`, PGlite) and adds no dependency. Every operation is a single statement, so HTTP drivers without sessions or transactions work. A lease is one atomic `insert … on conflict do update … where free or expired or mine`, timed on the database clock, so exactly one worker wins a job even when their clocks disagree. Tables are `page_engine_jobs` and `page_engine_domains` (prefix configurable).
 
 ## Good uses
 
@@ -103,12 +118,13 @@ Not a fit: mass-producing pages whose purpose is search ranking or links to anot
 - The check asks "is each sentence supported?", not "is anything important missing?". Coverage is only as good as the outline.
 - Sections are written separately, so a fact can appear in two sections in different words. Exact duplicates are removed; paraphrases are not.
 - The checker is a model. A stronger, different model than the writer catches more; nothing catches everything. Review a sample before scaling up.
-- `FileStore` leases are safe between processes on one machine only.
+- `FileStore` leases are safe between processes on one machine only; use `PostgresStore` beyond that.
 
 ## Development
 
 ```bash
-npm test          # node:test via tsx; no network, no API key (the engine tests use a scripted fake model)
+npm test          # node:test via tsx; no network, no API key, no database server
+                  # (a scripted fake model; PostgresStore runs on PGlite, Postgres in WebAssembly)
 npm run typecheck
 npm run build
 ```

@@ -35,6 +35,7 @@
     "turndown": "^7.2.5"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@types/node": "^26.6.11",
     "@types/turndown": "^5.0.6",
     "tsx": "^4.23.15",
