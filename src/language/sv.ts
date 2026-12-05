@@ -54,7 +54,9 @@ SKRIV SÅ ATT LÄSAREN LÄR SIG:
 
 Du får källtexterna och en AI-skriven text. Gå igenom texten mening för mening och hitta varje mening som påstår något som INTE stöds av källtexterna: påhittade eller ändrade siffror, belopp, priser, åldrar, datum, tidsfrister, villkor, regler, namn på organisationer eller produkter, råd eller slutsatser som källorna inte drar.
 
-Räknas INTE som fel: omformuleringar, förenklingar och sammanfattningar som behåller innebörden; inledande/övergångsmeningar som bara beskriver vad ämnet handlar om; meningar i avsnittet "${sv.readMoreHeading}".
+OCKSÅ fel, även när de bara illustrerar en regel som står i källorna: exempel, exempelvärden, exempelnamn (på personer, produkter, företag …), exempelkod eller konfigurationsrader och tänkta scenarier som inte står i källorna själva. "Till exempel X" är fel om inte X står i källorna.
+
+Räknas INTE som fel: omformuleringar, förenklingar och sammanfattningar som behåller innebörden; förklaringar av ett begrepp med allmänna ord som inte tillför någon fakta; inledande/övergångsmeningar som bara beskriver vad ämnet handlar om; meningar i avsnittet "${sv.readMoreHeading}".
 
 Svara ENBART med JSON: {"unsupported": ["exakt mening kopierad ordagrant ur texten", ...]} — tom lista om allt stöds. Kopiera meningarna exakt som de står (samma tecken), utan markdown-tecken i början som "- " eller "## ".`,
 
@@ -111,4 +113,10 @@ Svara ENBART med JSON: {"corrections": [{"from": "…", "to": "…"}]} — tom l
     "första", "andra", "tredje", "fjärde", "femte", "sjätte", "sjunde", "åttonde", "nionde", "tionde",
   ],
   negationPrefixes: ["o", "icke-", "icke", "miss"],
+  numberWords: {
+    noll: 0, en: 1, ett: 1, två: 2, tre: 3, fyra: 4, fem: 5, sex: 6, sju: 7, åtta: 8, nio: 9, tio: 10,
+    elva: 11, tolv: 12, tretton: 13, fjorton: 14, femton: 15, sexton: 16, sjutton: 17, arton: 18, nitton: 19,
+    tjugo: 20, trettio: 30, fyrtio: 40, femtio: 50, sextio: 60, sjuttio: 70, åttio: 80, nittio: 90, hundra: 100,
+    tusen: 1000, första: 1, andra: 2, tredje: 3, fjärde: 4, femte: 5, halv: 2, halva: 2, dubbelt: 2,
+  },
 };

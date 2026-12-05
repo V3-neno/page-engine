@@ -65,4 +65,9 @@ export interface LanguagePack {
   protectedWords?: string[];
   /** Prefixes that negate a word ("legal" → "illegal"). A correction may not add or remove one. */
   negationPrefixes?: string[];
+  /**
+   * Number words and their values, lowercase ("five" → 5). The grounding check accepts a
+   * digit in the text when the sources write that number as a word.
+   */
+  numberWords?: Record<string, number>;
 }

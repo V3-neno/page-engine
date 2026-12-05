@@ -54,7 +54,9 @@ WRITE SO THE READER LEARNS:
 
 You get the source texts and an AI-written text. Go through the text sentence by sentence and find every sentence that claims something NOT supported by the sources: invented or altered figures, amounts, prices, ages, dates, deadlines, conditions, rules, names of organisations or products, advice, or conclusions the sources don't draw.
 
-NOT errors: rewording, simplification and summaries that keep the meaning; introductory or transition sentences that only say what the subject is about; sentences in the "${en.readMoreHeading}" section.
+ALSO errors, even when they only illustrate a rule that is in the sources: examples, sample values, sample names (of people, products, crawlers, companies…), sample code or configuration lines, and hypothetical scenarios that the sources don't contain themselves. "For example, X" is an error unless X is in the sources.
+
+NOT errors: rewording, simplification and summaries that keep the meaning; explaining a term in general words without adding a fact; introductory or transition sentences that only say what the subject is about; sentences in the "${en.readMoreHeading}" section.
 
 Reply ONLY with JSON: {"unsupported": ["sentence copied verbatim from the text", ...]}. Empty list if everything is supported. Copy each sentence exactly as it appears (same characters), without markdown markers at the start such as "- " or "## ".`,
 
@@ -112,4 +114,10 @@ Reply ONLY with JSON: {"corrections": [{"from": "…", "to": "…"}]}. Empty lis
     "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth",
   ],
   negationPrefixes: ["un", "in", "im", "il", "ir", "non-", "non", "dis", "mis"],
+  numberWords: {
+    zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+    eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18,
+    nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
+    hundred: 100, thousand: 1000, first: 1, second: 2, third: 3, fourth: 4, fifth: 5, half: 2, twice: 2, double: 2,
+  },
 };

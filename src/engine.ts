@@ -11,6 +11,7 @@ import { hostname } from "node:os";
 import type { LanguagePack } from "./language/types.js";
 import { resolveLimits, type Limits } from "./limits.js";
 import { checkStep, outlineStep, proofreadPiece, splitIntoPieces, writeStep, type StepContext } from "./steps/steps.js";
+import { expandToCodeBlocks, ungroundedSentences } from "./guards/grounding.js";
 import { allowedExternalUrls, introIsValid, postProcess, removeSentences } from "./guards/text.js";
 import {
   dedupeSentences,
@@ -354,13 +355,22 @@ export class Engine {
           await failedAttempt("the fact-check gave no usable answer");
           continue;
         }
+        // Numbers and code spans the sources don't contain: the model checker tends to wave
+        // invented examples through as illustrations, so this part needs no judgement
+        const strip = (s: string) => s.trim().replace(/[.!?]$/, "");
+        const ungrounded = ungroundedSentences(part.markdown!, partSources, lang).filter(
+          (g) => !check.unsupported.some((u) => strip(u).includes(strip(g.sentence)) || strip(g.sentence).includes(strip(u))),
+        );
+        for (const g of ungrounded) event("ungrounded", `${label}: ${g.tokens.join(", ")}`);
+        const flagged = expandToCodeBlocks(part.markdown!, [...check.unsupported, ...ungrounded.map((g) => g.sentence)]);
+
         const sentenceCount = part.markdown!.split(/(?<=[.!?])\s+/).length;
         const allowed = Math.max(L.maxUnsupportedPerPart, Math.ceil(sentenceCount * L.maxUnsupportedShare));
-        if (check.unsupported.length > allowed) {
-          await failedAttempt(`${check.unsupported.length} unsupported claims`);
+        if (flagged.length > allowed) {
+          await failedAttempt(`${flagged.length} unsupported claims`);
           continue;
         }
-        const verified = removeSentences(part.markdown!, check.unsupported);
+        const verified = removeSentences(part.markdown!, flagged);
         if (verified !== null && (!listsIntact(verified) || hasNumberedGap(verified))) {
           // A removal cut a list: rewrite rather than publish half a list
           await failedAttempt("a list lost items in the fact-check");
@@ -372,10 +382,16 @@ export class Engine {
         }
         part.markdown = verified;
         part.checked = true;
-        part.removed = check.unsupported.length;
+        part.removed = flagged.length;
+        // Every removal is kept, so what was cut can be audited (a checker can remove true facts)
+        part.removedLog = [
+          ...check.unsupported.map((sentence) => ({ sentence, by: "checker" as const })),
+          ...ungrounded.map((g) => ({ sentence: g.sentence, by: "grounding" as const })),
+        ];
+        for (const r of part.removedLog) event("removed", `${label} [${r.by}]: ${r.sentence}`);
         result.steps++;
         await save();
-        event("checked", `${label}: ${check.unsupported.length} removed`);
+        event("checked", `${label}: ${flagged.length} removed${ungrounded.length ? ` (${ungrounded.length} ungrounded)` : ""}`);
       }
 
       // ── proofread: spelling and grammar only, applied by code under a guard ──
@@ -455,6 +471,9 @@ export class Engine {
       markdown: article,
       inputHash: draft.inputHash,
       sources: sources.map((s) => ({ title: s.title, url: s.url, internalPath: s.internalPath })),
+      removed: parts.flatMap((p, i) =>
+        (p.dropped ? [] : (p.removedLog ?? [])).map((r) => ({ section: i === 0 ? "intro" : outline[i - 1].heading, ...r })),
+      ),
       stats: {
         sections: done.length,
         droppedSections: parts.filter((p) => p.dropped).length,

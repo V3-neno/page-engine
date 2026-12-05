@@ -5,6 +5,7 @@ import { createEngine } from "../src/engine.js";
 import { en } from "../src/language/en.js";
 import { MemoryPublisher, MemoryStore } from "../src/stores/memory.js";
 import { fakeModel, HEADINGS, INVENTED, job, type FakeOptions } from "./fake-model.js";
+import type { Generate } from "../src/types.js";
 
 function setup(o: FakeOptions = {}) {
   const model = fakeModel(o);
@@ -95,4 +96,23 @@ test("related pages are sources only for a page with enough text of its own", as
   await engine.compose(job({ sources: [job().sources[0], related] }));
   const outline = calls.find((c) => c.role === "outline")!;
   assert.ok(!outline.prompt.includes("Cancelling takes 30 days."), "a small page doesn't get its sibling as a source");
+});
+
+test("an invented example the checker waves through is removed by the grounding check", async () => {
+  const model = fakeModel();
+  const EXAMPLE = "For example, a setting such as `fee-cap: 99` limits the fee.";
+  const generate: Generate = async (req) => {
+    const text = await model.generate(req);
+    return req.role === "write" && text.startsWith(`## ${HEADINGS[0]}`) ? `${text} ${EXAMPLE}` : text;
+  };
+  const store = new MemoryStore();
+  const publisher = new MemoryPublisher();
+  const result = await createEngine({ generate, language: en, store, publisher, owner: "test" }).compose(job());
+  assert.equal(result.status, "published");
+  assert.ok(!publisher.published[0].markdown.includes("fee-cap"), "the example is gone");
+  assert.deepEqual(
+    result.events.filter((e) => e.type === "ungrounded"),
+    [{ type: "ungrounded", detail: `${HEADINGS[0]}: \`fee-cap: 99\`` }], // a number inside a code span is reported once, as the span
+  );
+  assert.equal(publisher.published[0].stats.removedSentences, 2, "the invented claim and the example");
 });

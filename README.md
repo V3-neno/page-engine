@@ -5,6 +5,8 @@ Grounded page generation. You give it source texts; it writes a page from them s
 Most AI writing tools generate freely and hope. This one assumes the model will invent things, and is built so that what it invents doesn't reach the page:
 
 - Every section is checked by a **separate model call** that lists unsupported sentences. They are removed by code, verbatim; a sentence that can't be found exactly blocks the section.
+- A **deterministic grounding check** runs next to it: every number and every `code span` in a sentence, and every line of a code block, must appear in the sources. Model checkers tend to wave invented examples through as illustrations ("`Crawl-delay: 10` would ask for 10 seconds"); this check doesn't judge, it looks. Code blocks are removed whole, never line by line.
+- **Every removal is logged** (`removed` events, and `PublishedArticle.removed`) with which check made it, so you can audit what was cut.
 - **Deterministic guards** run on the result: lists cut short by a removal, numbered steps with gaps, empty headings, a page much longer than its sources, links to URLs the sources don't contain. Each one refuses the page rather than publishing it broken.
 - **Proofreading** may only fix spelling and grammar. Code rejects any "correction" that changes a number, a name, a month, a negation or a modal verb ("may" → "must").
 - **Progress is saved after every model call.** A run can stop anywhere (time budget, crash, API outage) and the next run continues. Leases keep two workers off the same page.
@@ -117,7 +119,8 @@ Not a fit: mass-producing pages whose purpose is search ranking or links to anot
 
 - The check asks "is each sentence supported?", not "is anything important missing?". Coverage is only as good as the outline.
 - Sections are written separately, so a fact can appear in two sections in different words. Exact duplicates are removed; paraphrases are not.
-- The checker is a model. A stronger, different model than the writer catches more; nothing catches everything. Review a sample before scaling up. In practice the checker removes invented claims but tends to accept small illustrative examples (a sample value, a sample name) that the writer prompt forbids.
+- The checker is a model. A stronger, different model than the writer catches more; nothing catches everything. Review a sample before scaling up. The grounding check covers invented numbers, code and code samples; an invented example in plain words (a made-up scenario) still depends on the model checker.
+- The grounding check matches numbers by their digits and accepts number words in the sources ("five" grounds "5"); it doesn't understand units or arithmetic, so a correct figure the writer computed ("10 % of 300 is 30") is removed when 30 isn't in the sources.
 - On a thin source, sections are merged down to the minimum count; a merged section keeps the first one's heading, which can read narrower than its content.
 - `FileStore` leases are safe between processes on one machine only; use `PostgresStore` beyond that.
 

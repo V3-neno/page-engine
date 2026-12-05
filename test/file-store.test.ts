@@ -57,6 +57,7 @@ test("the markdown publisher writes front matter and body", () =>
       markdown: "Body.",
       inputHash: "h",
       sources: [{ title: "Fees", url: "https://org.example/fees" }],
+      removed: [],
       stats: { sections: 3, droppedSections: 0, removedSentences: 1, corrections: 0, sourceChars: 2000 },
       publishedAt: new Date("2026-01-01T00:00:00Z"),
     });

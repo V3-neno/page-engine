@@ -59,6 +59,8 @@ export interface DraftPart {
   dropped?: boolean;
   /** Sentences the fact-check removed */
   removed?: number;
+  /** What was removed, and by which check */
+  removedLog?: RemovedSentence[];
   /** Proofreading corrections applied */
   corrections?: number;
   /** Consecutive failed model calls while writing (API errors, timeouts) */
@@ -107,12 +109,20 @@ export interface Store {
   release(id: string, owner: string): Promise<void>;
 }
 
+/** A sentence the fact-check removed: by the model checker, or by the deterministic grounding check. */
+export interface RemovedSentence {
+  sentence: string;
+  by: "checker" | "grounding";
+}
+
 export interface PublishedArticle {
   id: string;
   title: string;
   markdown: string;
   inputHash: string;
   sources: { title: string; url?: string; internalPath?: string }[];
+  /** Every sentence the checks removed, per section, for auditing */
+  removed: { section: string; sentence: string; by: RemovedSentence["by"] }[];
   stats: {
     sections: number;
     droppedSections: number;
