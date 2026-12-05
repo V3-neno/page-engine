@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { en } from "../src/language/en.js";
 import { dedupeSentences, droppedNumberedSections, tidyAfterRemoval } from "../src/guards/tidy.js";
-import { postProcess } from "../src/guards/text.js";
+import { postProcess, removeSentences } from "../src/guards/text.js";
 
 const afterHeading = (text: string) => tidyAfterRemoval(`### Heading\n\n${text}`, en).split("\n\n")[1];
 
@@ -57,4 +57,21 @@ test("postProcess keeps only source links, drops meta-talk, images and pointers 
       "Back to this page and [Related](/guides/related) and Other.",
     ].join("\n"),
   );
+});
+
+test("en: sentences about the page's own sections are meta-talk; real sentences about parts are not", () => {
+  const links = { allowedExternal: new Set<string>(), allowedInternal: new Set<string>() };
+  const meta = [
+    "The sections that follow walk through each of these points.",
+    "The following sections explain how it works.",
+    "These sections cover the rules.",
+    "The sections below go through the details.",
+  ];
+  for (const m of meta) assert.equal(postProcess(`Real fact. ${m}`, links, en), "Real fact.", m);
+  const real = ["Parts take two weeks to arrive.", "Sections of the motorway close at night.", "The parts cover the engine."];
+  for (const r of real) assert.equal(postProcess(r, links, en), r, r);
+});
+
+test("removing a paragraph's last sentence leaves no trailing space", () => {
+  assert.equal(removeSentences("The format is in RFC 9309. It is widely used.\n\nNext.", ["It is widely used."]), "The format is in RFC 9309.\n\nNext.");
 });

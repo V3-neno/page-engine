@@ -117,7 +117,8 @@ Not a fit: mass-producing pages whose purpose is search ranking or links to anot
 
 - The check asks "is each sentence supported?", not "is anything important missing?". Coverage is only as good as the outline.
 - Sections are written separately, so a fact can appear in two sections in different words. Exact duplicates are removed; paraphrases are not.
-- The checker is a model. A stronger, different model than the writer catches more; nothing catches everything. Review a sample before scaling up.
+- The checker is a model. A stronger, different model than the writer catches more; nothing catches everything. Review a sample before scaling up. In practice the checker removes invented claims but tends to accept small illustrative examples (a sample value, a sample name) that the writer prompt forbids.
+- On a thin source, sections are merged down to the minimum count; a merged section keeps the first one's heading, which can read narrower than its content.
 - `FileStore` leases are safe between processes on one machine only; use `PostgresStore` beyond that.
 
 ## Development

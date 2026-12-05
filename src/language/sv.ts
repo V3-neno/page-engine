@@ -41,11 +41,11 @@ SKRIV SÅ ATT LÄSAREN LÄR SIG:
     sectionUser: ({ title, topic, headings, heading, covers, note, sourceBlock }) =>
       `Sida: ${title}${topic ? ` (ämne: ${topic})` : ""}\nSidans alla avsnitt: ${headings.map((h) => `"${h}"`).join(", ")}\n\nSkriv avsnittet "${heading}" — det ska lära ut: ${covers || heading}\nBörja med raden "## ${heading}".${note}\n\nKälltexter:\n\n${sourceBlock}`,
 
-    intro: ({ audience }) => `Du skriver INLEDNINGEN till en sida utifrån källtexterna nedan: 3–5 meningar som förklarar vad ämnet är och varför det spelar roll för läsaren, och som gör läsaren nyfiken på avsnitten som följer. Målgrupp: ${audience}
+    intro: ({ audience }) => `Du skriver INLEDNINGEN till en sida utifrån källtexterna nedan: 3–5 meningar som förklarar vad ämnet är och varför det spelar roll för läsaren, och som gör att läsaren vill läsa vidare. Målgrupp: ${audience}
 
 - ENBART fakta från källtexterna — hitta inte på något.
 - Ingen rubrik, ingen lista, ingen länk i första meningen. Svara bara med stycket.
-- Skriv inte om sidan eller webbplatsen själv ("här får du veta …") — bara om ämnet.`,
+- Skriv inte om sidan eller webbplatsen själv ("här får du veta …", "avsnitten nedan …") — bara om ämnet.`,
 
     introUser: ({ title, topic, headings, sourceBlock }) =>
       `Sida: ${title}${topic ? ` (ämne: ${topic})` : ""}\nAvsnitt som följer: ${headings.map((h) => `"${h}"`).join(", ")}\n\nKälltexter:\n\n${sourceBlock}`,
@@ -87,7 +87,7 @@ Svara ENBART med JSON: {"corrections": [{"from": "…", "to": "…"}]} — tom l
   linksHeading: "Länkar och verktyg",
 
   metaSentence:
-    /^(här (får du veta|går vi igenom|kan du läsa|beskriver vi)|i (den här|denna) (artikel|sida|text|guide)|i (avsnittet|avsnitten) (om|nedan)|nedan (går vi igenom|kan du läsa))/i,
+    /^(här (får du veta|går vi igenom|kan du läsa|beskriver vi)|i (den här|denna) (artikel|sida|text|guide)|i (avsnittet|avsnitten) (om|nedan)|nedan (går vi igenom|kan du läsa)|(de följande )?avsnitten (som följer|nedan) )/i,
   danglingPointer: /^\s*Läs mer (i|om|på) [^[\]]*\.?\s*$/,
   pointerKey: /^läs mer/,
   danglingReply: /^(så är det inte|så är det dock inte|det stämmer inte|tvärtom)[.!]\s+(?=\S)/i,

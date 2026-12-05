@@ -41,11 +41,11 @@ WRITE SO THE READER LEARNS:
     sectionUser: ({ title, topic, headings, heading, covers, note, sourceBlock }) =>
       `Page: ${title}${topic ? ` (topic: ${topic})` : ""}\nAll sections of the page: ${headings.map((h) => `"${h}"`).join(", ")}\n\nWrite the section "${heading}". It must teach: ${covers || heading}\nStart with the line "## ${heading}".${note}\n\nSource texts:\n\n${sourceBlock}`,
 
-    intro: ({ audience }) => `You write the INTRODUCTION of a page from the source texts below: 3–5 sentences explaining what the subject is and why it matters to the reader, making them curious about the sections that follow. Audience: ${audience}
+    intro: ({ audience }) => `You write the INTRODUCTION of a page from the source texts below: 3–5 sentences explaining what the subject is and why it matters to the reader, so they want to read on. Audience: ${audience}
 
 - ONLY facts from the source texts. Invent nothing.
 - No heading, no list, no link in the first sentence. Reply with the paragraph only.
-- Don't write about the page or site itself ("here you'll learn …"); only about the subject.`,
+- Don't write about the page or site itself ("here you'll learn …", "the sections below …"); only about the subject.`,
 
     introUser: ({ title, topic, headings, sourceBlock }) =>
       `Page: ${title}${topic ? ` (topic: ${topic})` : ""}\nSections that follow: ${headings.map((h) => `"${h}"`).join(", ")}\n\nSource texts:\n\n${sourceBlock}`,
@@ -87,7 +87,7 @@ Reply ONLY with JSON: {"corrections": [{"from": "…", "to": "…"}]}. Empty lis
   linksHeading: "Links and tools",
 
   metaSentence:
-    /^(in this (article|guide|post|page|section)|this (article|guide|post|page) (covers|explains|describes|will)|here('s| is) what you('ll| will) (learn|find)|below,? (we|you)|we('ll| will) (cover|go through|look at|explain))/i,
+    /^(in this (article|guide|post|page|section)|this (article|guide|post|page) (covers|explains|describes|will)|here('s| is) what you('ll| will) (learn|find)|below,? (we|you)|we('ll| will) (cover|go through|look at|explain)|(the|these|the following) (sections|chapters)( that follow| below)? (walk|take you|go through|cover|explain|look at|describe)|the (sections|parts|chapters) (that follow|below))/i,
   danglingPointer: /^\s*(Read|Learn|Find out) more (in|about|on|at) [^[\]]*\.?\s*$/i,
   pointerKey: /^(read more|learn more|find out more)/,
   danglingReply: /^(that is not (true|the case)|that's not (true|the case)|not so|on the contrary)[.!]\s+(?=\S)/i,

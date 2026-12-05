@@ -96,7 +96,14 @@ export function removeSentences(text: string, sentences: string[]): string | nul
   }
   return out
     .split("\n")
-    .map((line) => line.replace(/ {2,}/g, " ").replace(/\s+([.,])/g, "$1").replace(/^(\s*(?:[-*]\s+|\d+\.\s+)?) +/, "$1"))
+    .map((line) =>
+      line
+        .replace(/ {2,}/g, " ")
+        .replace(/\s+([.,])/g, "$1")
+        .replace(/^(\s*(?:[-*]\s+|\d+\.\s+)?) +/, "$1")
+        // a removed last sentence leaves a trailing space
+        .replace(/[ \t]+$/, ""),
+    )
     // list items and paragraphs left empty by a removal
     .filter((line) => !/^\s*(?:[-*]|\d+\.)\s*[.,]?\s*$/.test(line))
     .join("\n")

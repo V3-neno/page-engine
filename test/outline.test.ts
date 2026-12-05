@@ -52,3 +52,9 @@ test("thin sections are written brief; the last attempt is source-only and wins"
   assert.equal(sectionNote(sv, DEFAULT_LIMITS, { isSection: false, shareChars: 800, sourceOnly: false }), "");
   assert.equal(sectionNote(sv, DEFAULT_LIMITS, { isSection: true, shareChars: 800, sourceOnly: true }), sv.prompts.sourceOnlyNote);
 });
+
+test("a thin source is merged down to the minimum section count, not left at its full outline", () => {
+  const eight = ["A", "B", "C", "D", "E", "F", "G", "H"].map((h) => own(h));
+  assert.equal(capThinSections(eight, 2_138, 1_500, numbered, 3).length, 3);
+  assert.equal(capThinSections(eight, 2_138, 1_500, numbered).length, 1, "without a minimum it would merge to one");
+});

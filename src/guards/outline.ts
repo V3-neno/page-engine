@@ -15,13 +15,15 @@ export function capThinSections(
   ownChars: number,
   charsPerSection: number,
   isNumbered: (heading: string) => boolean,
+  /** Never merge below this many sections in total */
+  minTotal = 1,
 ): OutlineSection[] {
   const allowed = Math.max(1, Math.floor(ownChars / charsPerSection));
   const out = sections.map((s) => ({ ...s, sources: [...s.sources] }));
   const onOwnPage = (s: OutlineSection) => s.sources.length === 1 && s.sources[0] === 0;
   const plain = (s: OutlineSection) => onOwnPage(s) && !isNumbered(s.heading);
   const ownCount = () => out.filter(onOwnPage).length;
-  while (ownCount() > allowed) {
+  while (ownCount() > allowed && out.length > minTotal) {
     const at = out.findIndex((s, j) => j + 1 < out.length && plain(s) && plain(out[j + 1]));
     if (at < 0) break;
     out[at].covers = `${out[at].covers} ${out[at + 1].covers}`.trim();

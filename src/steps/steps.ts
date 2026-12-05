@@ -66,8 +66,11 @@ export async function outlineStep(
   // The cap applies only if it leaves enough sections; a short page keeps its outline
   const capped = capThinSections(sections, input.sources[0]?.markdown.length ?? 0, limits.thinSectionChars, (h) =>
     lang.numberedHeading.test(h),
+    // Merge down to the minimum, not past it: falling back to the uncapped outline kept
+    // eight sections for a 2k-character source and padded every one of them
+    limits.minSections,
   );
-  return (capped.length >= limits.minSections ? capped : sections).slice(0, limits.maxSections);
+  return capped.slice(0, limits.maxSections);
 }
 
 /** The extra instruction for a section prompt: source-only on the last attempt, brief for a thin source. */
