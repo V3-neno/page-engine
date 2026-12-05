@@ -42,6 +42,7 @@ SKRIV SÅ ATT LÄSAREN LÄR SIG:
 - Längd: så långt som källornas innehåll för just det här avsnittet kräver — hellre grundligt än kort.
 - Håll dig till DITT avsnitts innehåll. Upprepa inte inledningen eller det som andra avsnitt täcker (listan visar vad varje avsnitt ska ta upp) — börja direkt med avsnittets eget ämne.
 - Skriv aldrig om sidan eller webbplatsen själv ("i den här artikeln", "i avsnittet om …", "här går vi igenom") — skriv bara om ämnet.
+- Skriv inte heller om källorna ("beskrivningen säger", "enligt källan"): säg det de säger direkt, som fakta om ämnet.
 - Du-tilltal, sakligt och varmt, svenska.
 - Länka bara till URL:er som finns i källtexterna. Är en källa en relaterad sida, avsluta avsnittet med en mening som länkar dit: "Läs mer i [titel](sökväg)." (exakt den sökväg som anges).
 - Inga bilder, ingen "Källor"-rad.`,
@@ -81,6 +82,8 @@ Svara ENBART med JSON: {"unsupported": ["exakt mening kopierad ordagrant ur text
 
     briefNote: (chars) =>
       `\n\nKällan för avsnittet är kort (${chars} tecken). Återge det som källan säger, utan tillägg: inga förklaringar, exempel eller råd som inte står i texten. En uppräkning i källan blir en punktlista.`,
+
+    briefLabel: "Så är den här sortens sida uppbyggd (följ det så långt källorna stöder varje del; hoppa över en del de inte stöder):",
 
     sourceOnlyNote:
       "\n\nFörsta försöken har misslyckats i faktagranskningen, eftersom förklaringar och exempel lades till som inte står i källorna. Skriv därför bara det källtexten säger om avsnittet: så nära källan som möjligt, ordagrant där det går, med en punktlista där källan har en lista. Lägg inte till någon förklaring, något exempel eller några råd.",

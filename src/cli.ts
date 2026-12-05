@@ -51,6 +51,7 @@ interface JobFile {
   title: string;
   topic?: string;
   audience?: string;
+  brief?: string;
   language?: string;
   sources: SourceSpec[];
   related?: RelatedLink[];
@@ -76,7 +77,7 @@ async function loadJob(path: string, fetcher: () => PoliteFetcher, cache: Source
   }
   return {
     file,
-    job: { id: file.id, title: file.title, topic: file.topic, audience: file.audience, sources, related: file.related },
+    job: { id: file.id, title: file.title, topic: file.topic, audience: file.audience, brief: file.brief, sources, related: file.related },
   };
 }
 

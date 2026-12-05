@@ -35,6 +35,12 @@ export interface Job {
   topic?: string;
   /** Who the page is for. Falls back to the language pack's default. */
   audience?: string;
+  /**
+   * How this kind of page is organised and what to emphasise, e.g. for a book review: "what it
+   * is; its background; what reading it is like, briefly, without retelling the plot". Given to
+   * the outline and to every writer. It shapes the page; the sources still decide what it says.
+   */
+  brief?: string;
   /** The first source without an `internalPath` is the primary page. */
   sources: Source[];
   related?: RelatedLink[];

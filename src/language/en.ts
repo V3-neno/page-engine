@@ -42,6 +42,7 @@ WRITE SO THE READER LEARNS:
 - Length: as long as the sources' content for this section needs. Thorough beats short.
 - Stay within YOUR section. Don't repeat the intro or what other sections cover (the list shows what each section covers). Start directly with the section's own subject.
 - Never write about the page or the site itself ("in this article", "in the section on …", "here we go through"). Write only about the subject.
+- Never write about the sources either ("the description says", "the book details list", "according to the source"): state what they say directly, as fact about the subject.
 - Address the reader as "you". Plain, friendly, factual English.
 - Link only to URLs that appear in the source texts. When a source is a related page, end the section with one sentence linking there: "Read more in [title](path)." (exactly the path given).
 - No images, no "Sources" line.`,
@@ -81,6 +82,8 @@ Reply ONLY with JSON: {"unsupported": ["sentence copied verbatim from the text",
 
     briefNote: (chars) =>
       `\n\nThe source for this section is short (${chars} characters). Restate what it says without additions: no explanations, examples or advice that aren't in the text. An enumeration in the source becomes a bullet list.`,
+
+    briefLabel: "How this kind of page is organised (follow it as far as the sources support each part; skip a part they don't support):",
 
     sourceOnlyNote:
       "\n\nEarlier attempts failed the fact-check because they added explanations and examples that aren't in the sources. So write only what the source text says about this section: as close to the source as possible, verbatim where you can, with a bullet list where the source has a list. Add no explanation, example or advice.",

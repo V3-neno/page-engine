@@ -154,3 +154,16 @@ test("source cache: an unchanged page is served from the cache after a 304", asy
     await new Promise<void>((r) => server.close(() => r()));
   }
 });
+
+test("a job's brief reaches the outline and every writer, and changes the input hash", async () => {
+  const model = fakeModel();
+  const calls: GenerateRequest[] = [];
+  const { engine } = run(async (req) => (calls.push(req), model.generate(req)));
+  const brief = "What it is; its background; who it suits.";
+  assert.equal((await engine.compose({ ...job(), brief })).status, "published");
+  for (const c of calls.filter((c) => ["outline", "write", "rewrite"].includes(c.role))) {
+    assert.ok(c.prompt.endsWith(`${en.prompts.briefLabel}\n${brief}`), c.role);
+  }
+  assert.ok(!calls.filter((c) => c.role === "check").some((c) => c.prompt.includes(brief)), "the checker judges against sources only");
+  assert.notEqual(engine.inputHash({ ...job(), brief }), engine.inputHash(job()));
+});

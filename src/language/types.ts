@@ -34,6 +34,8 @@ export interface LanguagePack {
     briefNote(chars: number): string;
     /** Added to a section prompt on its last attempt, after two failed fact-checks */
     sourceOnlyNote: string;
+    /** Heading above a job's brief in the outline and writer prompts */
+    briefLabel: string;
     /** Finds facts in the sources the page leaves out. JSON: {"missing": [{"fact", "section"}]} */
     coverage(o: { audience: string; maxFacts: number }): string;
     coverageUser(o: {

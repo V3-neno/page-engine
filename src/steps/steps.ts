@@ -13,6 +13,8 @@ export interface StepContext {
   lang: LanguagePack;
   limits: Limits;
   audience: string;
+  /** The job's brief: how this kind of page is organised */
+  brief?: string;
   /** Called with every completed model call, to count usage */
   record?: (role: Role, result: GenerateResult) => void;
 }
@@ -24,6 +26,10 @@ async function call(ctx: StepContext, request: GenerateRequest): Promise<Generat
   ctx.record?.(request.role, result);
   return result;
 }
+
+/** The job's brief, appended to an outline or writer prompt (never to the checker's: it judges against sources only) */
+const withBrief = (ctx: StepContext, prompt: string) =>
+  ctx.brief ? `${prompt}\n\n${ctx.lang.prompts.briefLabel}\n${ctx.brief}` : prompt;
 
 /** The structured answer when the generator gave one, otherwise the JSON in the text. */
 function answerObject(result: GenerateResult): Record<string, unknown> | null {
@@ -93,11 +99,14 @@ export async function outlineStep(
   const result = await call(ctx, {
     role: "outline",
     instructions: lang.prompts.outline({ audience: ctx.audience, minSections: limits.minSections, maxSections }),
-    prompt: lang.prompts.outlineUser({
-      title: input.title,
-      topic: input.topic,
-      sourceBlock: sourceBlock(lang, input.sources, undefined, limits.outlineCharsPerSource, limits.outlineTotalChars),
-    }),
+    prompt: withBrief(
+      ctx,
+      lang.prompts.outlineUser({
+        title: input.title,
+        topic: input.topic,
+        sourceBlock: sourceBlock(lang, input.sources, undefined, limits.outlineCharsPerSource, limits.outlineTotalChars),
+      }),
+    ),
     schema: SCHEMAS.outline,
     abortSignal: input.abortSignal,
   });
@@ -167,7 +176,7 @@ export async function writeStep(
   const result = await call(ctx, {
     role: input.careful ? "rewrite" : "write",
     instructions: input.section ? lang.prompts.section({ audience: ctx.audience }) : lang.prompts.intro({ audience: ctx.audience }),
-    prompt: input.section
+    prompt: withBrief(ctx, input.section
       ? lang.prompts.sectionUser({
           title: input.title,
           topic: input.topic,
@@ -177,7 +186,7 @@ export async function writeStep(
           note,
           sourceBlock: block,
         })
-      : lang.prompts.introUser({ title: input.title, topic: input.topic, headings: input.allHeadings, sourceBlock: block }),
+      : lang.prompts.introUser({ title: input.title, topic: input.topic, headings: input.allHeadings, sourceBlock: block })),
     abortSignal: input.abortSignal,
   });
   return result.text.trim();

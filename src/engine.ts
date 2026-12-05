@@ -103,6 +103,7 @@ export class Engine {
         title: job.title,
         topic: job.topic ?? null,
         audience: job.audience ?? null,
+        brief: job.brief ?? null,
         sources: job.sources.map((s) => [s.title, s.url ?? null, s.internalPath ?? null, s.markdown]),
         related: (job.related ?? []).map((r) => [r.title, r.path, r.description ?? null]),
       }),
@@ -176,7 +177,7 @@ export class Engine {
         leaseMs,
         result,
         event,
-        step: { generate: this.options.generate, lang: this.options.language, limits: L, audience: job.audience ?? this.options.language.defaultAudience, record } satisfies StepContext,
+        step: { generate: this.options.generate, lang: this.options.language, limits: L, audience: job.audience ?? this.options.language.defaultAudience, brief: job.brief, record } satisfies StepContext,
       };
       await this.run(ctx);
     } catch (err) {
