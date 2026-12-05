@@ -1,0 +1,17 @@
+{
+  "id": "robots-txt-explained",
+  "title": "robots.txt, explained",
+  "topic": "Web crawling",
+  "audience": "Developers building their first crawler or scraper.",
+  "language": "en",
+  "sources": [
+    { "file": "sources/robots-txt.md", "url": "https://www.rfc-editor.org/rfc/rfc9309" }
+  ],
+  "related": [
+    { "title": "Being a polite crawler", "path": "/guides/polite-crawling", "description": "Rate limits, backoff and identifying yourself" }
+  ],
+  "models": {
+    "default": "anthropic/claude-haiku-5-5",
+    "check": "anthropic/claude-sonnet-5-5"
+  }
+}

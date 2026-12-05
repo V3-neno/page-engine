@@ -1,0 +1,43 @@
+{
+  "name": "page-engine",
+  "version": "0.1.0",
+  "description": "Grounded page generation: write from your sources, fact-check every section against them, and refuse to publish what fails.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "page-engine": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test \"test/**/*.test.ts\"",
+    "cli": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "ai": "^7.1.1",
+    "cheerio": "^1.2.0",
+    "turndown": "^7.2.5"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/turndown": "^5.0.6",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

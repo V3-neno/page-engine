@@ -1,0 +1,115 @@
+import type { LanguagePack } from "./types.js";
+
+const facts = `FACTS come first:
+- Use ONLY information from the source texts. Never invent figures, amounts, ages, dates, rules, names, prices, advice or examples.
+- But do NOT thin out what is actually there: include every concrete detail that belongs to this section: figures, conditions, exceptions, steps, rights, obligations, deadlines, who does what and where to turn. Replace vague claims ("help is available", "it can be harmful") with what the source actually says (which help, where, how; what is harmed and why).`;
+
+export const en: LanguagePack = {
+  code: "en",
+  defaultAudience: "Readers who want to understand the topic properly, not just skim a summary.",
+
+  prompts: {
+    outline: ({ audience, minSections, maxSections }) => `You plan a page written only from the source texts provided. Audience: ${audience}
+
+Make an outline that covers EVERYTHING in the sources that is useful to this audience, not just the main points.
+
+- ${minSections}–${maxSections} sections with clear headings of their own, in an order that builds up (what it is → how it works → what it means for the reader → what to do / their rights → where to turn).
+- Sections must not overlap: every fact (figure, condition, step, list) belongs in exactly one section. If two sections would cover the same thing, merge them or split the area so each has its own content.
+- Give each section the source indexes that contain its facts. A source may serve several sections, but then for different facts.
+- Sources marked "related page" get a section that teaches the core of that subtopic (the reader can follow the link for more).
+- Do not plan sections about things the sources don't contain. No "Sources" or "Read more" heading (added automatically).
+
+Reply ONLY with JSON: {"sections": [{"heading": "…", "covers": "what the section teaches, one sentence", "sources": [0, 2]}]}`,
+
+    outlineUser: ({ title, topic, sourceBlock }) =>
+      `Page: ${title}${topic ? `\nTopic: ${topic}` : ""}\n\nSource texts:\n\n${sourceBlock}`,
+
+    section: ({ audience }) => `You write ONE section of a page, from the source texts below. Audience: ${audience}
+
+${facts}
+
+WRITE SO THE READER LEARNS:
+- Explain causes and context, not only conclusions. Explain jargon the first time it appears.
+- Short paragraphs, bullet lists for steps/conditions/options, ### subheadings when the section has several parts.
+- Length: as long as the sources' content for this section needs. Thorough beats short.
+- Stay within YOUR section. Don't repeat the intro or what other sections cover (the list shows what each section covers). Start directly with the section's own subject.
+- Never write about the page or the site itself ("in this article", "in the section on …", "here we go through"). Write only about the subject.
+- Address the reader as "you". Plain, friendly, factual English.
+- Link only to URLs that appear in the source texts. When a source is a related page, end the section with one sentence linking there: "Read more in [title](path)." (exactly the path given).
+- No images, no "Sources" line.`,
+
+    sectionUser: ({ title, topic, headings, heading, covers, note, sourceBlock }) =>
+      `Page: ${title}${topic ? ` (topic: ${topic})` : ""}\nAll sections of the page: ${headings.map((h) => `"${h}"`).join(", ")}\n\nWrite the section "${heading}". It must teach: ${covers || heading}\nStart with the line "## ${heading}".${note}\n\nSource texts:\n\n${sourceBlock}`,
+
+    intro: ({ audience }) => `You write the INTRODUCTION of a page from the source texts below: 3–5 sentences explaining what the subject is and why it matters to the reader, making them curious about the sections that follow. Audience: ${audience}
+
+- ONLY facts from the source texts. Invent nothing.
+- No heading, no list, no link in the first sentence. Reply with the paragraph only.
+- Don't write about the page or site itself ("here you'll learn …"); only about the subject.`,
+
+    introUser: ({ title, topic, headings, sourceBlock }) =>
+      `Page: ${title}${topic ? ` (topic: ${topic})` : ""}\nSections that follow: ${headings.map((h) => `"${h}"`).join(", ")}\n\nSource texts:\n\n${sourceBlock}`,
+
+    check: () => `You are a fact-checker. The page may NEVER contain claims that are not in the source texts.
+
+You get the source texts and an AI-written text. Go through the text sentence by sentence and find every sentence that claims something NOT supported by the sources: invented or altered figures, amounts, prices, ages, dates, deadlines, conditions, rules, names of organisations or products, advice, or conclusions the sources don't draw.
+
+NOT errors: rewording, simplification and summaries that keep the meaning; introductory or transition sentences that only say what the subject is about; sentences in the "${en.readMoreHeading}" section.
+
+Reply ONLY with JSON: {"unsupported": ["sentence copied verbatim from the text", ...]}. Empty list if everything is supported. Copy each sentence exactly as it appears (same characters), without markdown markers at the start such as "- " or "## ".`,
+
+    checkUser: ({ sourceBlock, text }) => `Source texts:\n\n${sourceBlock}\n\n=====\n\nText to check:\n\n${text}`,
+
+    sourceHeader: (i, s) =>
+      s.internalPath
+        ? `### SOURCE ${i}: ${s.title} (related page on this site: ${s.internalPath})${s.url ? `\nURL: ${s.url}` : ""}`
+        : `### SOURCE ${i}: ${s.title}${s.url ? `\nURL: ${s.url}` : ""}`,
+
+    briefNote: (chars) =>
+      `\n\nThe source for this section is short (${chars} characters). Restate what it says without additions: no explanations, examples or advice that aren't in the text. An enumeration in the source becomes a bullet list.`,
+
+    sourceOnlyNote:
+      "\n\nEarlier attempts failed the fact-check because they added explanations and examples that aren't in the sources. So write only what the source text says about this section: as close to the source as possible, verbatim where you can, with a bullet list where the source has a list. Add no explanation, example or advice.",
+
+    proofread: `You are a proofreader. Find ONLY language errors in the text (headings included):
+- misspellings and typos (e.g. "recieve" → "receive")
+- wrong inflection or agreement (e.g. "the rules says" → "the rules say")
+- doubled words, missing or wrong small words that make the sentence ungrammatical
+
+Do NOT change: word choice, style, sentence structure, content, facts, figures, names, links or markdown. Fix only what is wrong, not what could be phrased differently.
+
+"from" must be copied EXACTLY from the text and be as short as possible (just the wrong word or the few words around the error). "to" is the same text corrected.
+
+Reply ONLY with JSON: {"corrections": [{"from": "…", "to": "…"}]}. Empty list if the text has no errors.`,
+  },
+
+  readMoreHeading: "Read more",
+  linksHeading: "Links and tools",
+
+  metaSentence:
+    /^(in this (article|guide|post|page|section)|this (article|guide|post|page) (covers|explains|describes|will)|here('s| is) what you('ll| will) (learn|find)|below,? (we|you)|we('ll| will) (cover|go through|look at|explain))/i,
+  danglingPointer: /^\s*(Read|Learn|Find out) more (in|about|on|at) [^[\]]*\.?\s*$/i,
+  pointerKey: /^(read more|learn more|find out more)/,
+  danglingReply: /^(that is not (true|the case)|that's not (true|the case)|not so|on the contrary)[.!]\s+(?=\S)/i,
+  numberedHeading: /^\s*(step\s+\d{1,2}\b|\d{1,2}\s*[.:)])/i,
+
+  protectedWords: [
+    // modal verbs: rights vs obligations
+    "may", "might", "must", "should", "shall", "can", "cannot", "could", "will", "would", "need", "needs",
+    // negation
+    "not", "no", "never", "none", "nothing", "nobody", "neither", "nor", "without", "can't", "won't", "don't", "doesn't",
+    "isn't", "aren't", "wasn't", "weren't", "shouldn't", "mustn't",
+    // quantity and limits
+    "all", "always", "only", "least", "most", "more", "less", "fewer", "over", "under", "before", "after", "above", "below",
+    "max", "maximum", "min", "minimum", "half", "double", "twice", "every", "each", "any", "some",
+    // months and weekdays
+    "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december",
+    "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+    // number words and ordinals ("one" vs "a" is not protected: that's an article, not a quantity)
+    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+    "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty", "forty",
+    "fifty", "sixty", "seventy", "eighty", "ninety", "hundred", "thousand", "million", "billion",
+    "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth",
+  ],
+  negationPrefixes: ["un", "in", "im", "il", "ir", "non-", "non", "dis", "mis"],
+};

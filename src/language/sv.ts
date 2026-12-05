@@ -1,0 +1,114 @@
+import type { LanguagePack } from "./types.js";
+
+const facts = `FAKTA — viktigast av allt:
+- Använd ENBART information från källtexterna. Hitta aldrig på siffror, belopp, åldrar, datum, regler, namn, priser, råd eller exempel.
+- Men skala INTE ner det som faktiskt står där: ta med alla konkreta detaljer som hör till avsnittet — siffror, villkor, undantag, steg, rättigheter, skyldigheter, tidsfrister, vem som gör vad och vart man vänder sig. Byt ut allmänna påståenden ("det finns hjälp", "det kan vara skadligt") mot det källan faktiskt säger (vilken hjälp, var, hur; vad som skadas och varför).`;
+
+export const sv: LanguagePack = {
+  code: "sv",
+  defaultAudience: "Läsare som vill förstå ämnet på riktigt, inte bara skumma en sammanfattning.",
+
+  prompts: {
+    outline: ({ audience, minSections, maxSections }) => `Du planerar en sida som skrivs enbart utifrån de källtexter du får. Målgrupp: ${audience}
+
+Gör en disposition som täcker ALLT i källorna som är användbart för målgruppen — inte bara huvudpunkterna.
+
+- ${minSections}–${maxSections} avsnitt med tydliga, egna rubriker, i en ordning som bygger på varandra (vad det är → hur det fungerar → vad det betyder för läsaren → vad man gör/sina rättigheter → vart man vänder sig).
+- Avsnitten får inte överlappa: varje fakta (siffra, villkor, steg, lista) hör hemma i ett enda avsnitt. Om två avsnitt skulle ta upp samma sak, slå ihop dem eller dela upp området så att varje avsnitt har sitt eget innehåll.
+- Varje avsnitt får de källor (index) som innehåller dess fakta. En källa kan användas i flera avsnitt, men då för olika fakta.
+- Källor markerade "relaterad sida" ska få ett eget avsnitt som lär ut kärnan i delämnet (läsaren kan sedan följa länken).
+- Planera inte avsnitt om sådant som inte står i källorna. Ingen "Källor"- eller "Läs mer"-rubrik (läggs till automatiskt).
+
+Svara ENBART med JSON: {"sections": [{"heading": "…", "covers": "vad avsnittet ska lära ut, en mening", "sources": [0, 2]}]}`,
+
+    outlineUser: ({ title, topic, sourceBlock }) =>
+      `Sida: ${title}${topic ? `\nÄmne: ${topic}` : ""}\n\nKälltexter:\n\n${sourceBlock}`,
+
+    section: ({ audience }) => `Du skriver ETT avsnitt av en sida, utifrån källtexterna nedan. Målgrupp: ${audience}
+
+${facts}
+
+SKRIV SÅ ATT LÄSAREN LÄR SIG:
+- Förklara orsak och sammanhang, inte bara slutsatser. Förklara facktermer första gången.
+- Korta stycken, punktlistor för steg/villkor/alternativ, ### underrubriker när avsnittet har flera delar.
+- Längd: så långt som källornas innehåll för just det här avsnittet kräver — hellre grundligt än kort.
+- Håll dig till DITT avsnitts innehåll. Upprepa inte inledningen eller det som andra avsnitt täcker (listan visar vad varje avsnitt ska ta upp) — börja direkt med avsnittets eget ämne.
+- Skriv aldrig om sidan eller webbplatsen själv ("i den här artikeln", "i avsnittet om …", "här går vi igenom") — skriv bara om ämnet.
+- Du-tilltal, sakligt och varmt, svenska.
+- Länka bara till URL:er som finns i källtexterna. Är en källa en relaterad sida, avsluta avsnittet med en mening som länkar dit: "Läs mer i [titel](sökväg)." (exakt den sökväg som anges).
+- Inga bilder, ingen "Källor"-rad.`,
+
+    sectionUser: ({ title, topic, headings, heading, covers, note, sourceBlock }) =>
+      `Sida: ${title}${topic ? ` (ämne: ${topic})` : ""}\nSidans alla avsnitt: ${headings.map((h) => `"${h}"`).join(", ")}\n\nSkriv avsnittet "${heading}" — det ska lära ut: ${covers || heading}\nBörja med raden "## ${heading}".${note}\n\nKälltexter:\n\n${sourceBlock}`,
+
+    intro: ({ audience }) => `Du skriver INLEDNINGEN till en sida utifrån källtexterna nedan: 3–5 meningar som förklarar vad ämnet är och varför det spelar roll för läsaren, och som gör läsaren nyfiken på avsnitten som följer. Målgrupp: ${audience}
+
+- ENBART fakta från källtexterna — hitta inte på något.
+- Ingen rubrik, ingen lista, ingen länk i första meningen. Svara bara med stycket.
+- Skriv inte om sidan eller webbplatsen själv ("här får du veta …") — bara om ämnet.`,
+
+    introUser: ({ title, topic, headings, sourceBlock }) =>
+      `Sida: ${title}${topic ? ` (ämne: ${topic})` : ""}\nAvsnitt som följer: ${headings.map((h) => `"${h}"`).join(", ")}\n\nKälltexter:\n\n${sourceBlock}`,
+
+    check: () => `Du är faktagranskare. Sidan får ALDRIG innehålla uppgifter som inte står i källtexterna.
+
+Du får källtexterna och en AI-skriven text. Gå igenom texten mening för mening och hitta varje mening som påstår något som INTE stöds av källtexterna: påhittade eller ändrade siffror, belopp, priser, åldrar, datum, tidsfrister, villkor, regler, namn på organisationer eller produkter, råd eller slutsatser som källorna inte drar.
+
+Räknas INTE som fel: omformuleringar, förenklingar och sammanfattningar som behåller innebörden; inledande/övergångsmeningar som bara beskriver vad ämnet handlar om; meningar i avsnittet "${sv.readMoreHeading}".
+
+Svara ENBART med JSON: {"unsupported": ["exakt mening kopierad ordagrant ur texten", ...]} — tom lista om allt stöds. Kopiera meningarna exakt som de står (samma tecken), utan markdown-tecken i början som "- " eller "## ".`,
+
+    checkUser: ({ sourceBlock, text }) => `Källtexter:\n\n${sourceBlock}\n\n=====\n\nText att granska:\n\n${text}`,
+
+    sourceHeader: (i, s) =>
+      s.internalPath
+        ? `### KÄLLA ${i}: ${s.title} (relaterad sida på webbplatsen: ${s.internalPath})${s.url ? `\nURL: ${s.url}` : ""}`
+        : `### KÄLLA ${i}: ${s.title}${s.url ? `\nURL: ${s.url}` : ""}`,
+
+    briefNote: (chars) =>
+      `\n\nKällan för avsnittet är kort (${chars} tecken). Återge det som källan säger, utan tillägg: inga förklaringar, exempel eller råd som inte står i texten. En uppräkning i källan blir en punktlista.`,
+
+    sourceOnlyNote:
+      "\n\nFörsta försöken har misslyckats i faktagranskningen, eftersom förklaringar och exempel lades till som inte står i källorna. Skriv därför bara det källtexten säger om avsnittet: så nära källan som möjligt, ordagrant där det går, med en punktlista där källan har en lista. Lägg inte till någon förklaring, något exempel eller några råd.",
+
+    proofread: `Du är korrekturläsare. Hitta ENBART språkfel i texten (även i rubrikerna):
+- stavfel och felskrivningar (t.ex. "ställan dig" → "ställa dig")
+- fel böjning eller kongruens (t.ex. "ett stor problem" → "ett stort problem")
+- dubbla ord, saknade eller felaktiga småord som gör meningen grammatiskt fel
+
+Ändra INTE: ordval, stil, meningsbyggnad, innehåll, fakta, siffror, namn, länkar eller markdown. Rätta bara det som är fel — inte det som kunde formuleras annorlunda.
+
+"from" ska vara kopierat EXAKT ur texten och så kort som möjligt (bara det felaktiga ordet eller de få orden runt felet). "to" är samma text rättad.
+
+Svara ENBART med JSON: {"corrections": [{"from": "…", "to": "…"}]} — tom lista om texten är felfri.`,
+  },
+
+  readMoreHeading: "Vill du veta mer?",
+  linksHeading: "Länkar och verktyg",
+
+  metaSentence:
+    /^(här (får du veta|går vi igenom|kan du läsa|beskriver vi)|i (den här|denna) (artikel|sida|text|guide)|i (avsnittet|avsnitten) (om|nedan)|nedan (går vi igenom|kan du läsa))/i,
+  danglingPointer: /^\s*Läs mer (i|om|på) [^[\]]*\.?\s*$/,
+  pointerKey: /^läs mer/,
+  danglingReply: /^(så är det inte|så är det dock inte|det stämmer inte|tvärtom)[.!]\s+(?=\S)/i,
+  numberedHeading: /^\s*(steg\s+\d{1,2}\b|\d{1,2}\s*[.:)])/i,
+
+  protectedWords: [
+    // modala verb — rättigheter mot skyldigheter
+    "får", "fick", "ska", "skall", "måste", "bör", "borde", "kan", "kunde", "behöver", "brukar",
+    // negation
+    "inte", "icke", "ej", "aldrig", "ingen", "inget", "inga", "utan",
+    // mängd och gränser
+    "alla", "alltid", "bara", "endast", "minst", "högst", "mer", "mindre", "fler", "färre", "över", "under", "före", "efter",
+    "max", "maximalt", "maximum", "min", "minimalt", "minimum", "halv", "halva", "halvt", "dubbel", "dubbla", "dubbelt",
+    // månader och veckodagar ("juni"/"juli" är en bokstav ifrån varandra)
+    "januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december",
+    "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag", "söndag",
+    // räkneord ("sex"/"sju"). Inte "en"/"ett": det är en kongruensrättning, inte ett antal
+    "noll", "två", "tre", "fyra", "fem", "sex", "sju", "åtta", "nio", "tio", "elva", "tolv",
+    "tretton", "fjorton", "femton", "sexton", "sjutton", "arton", "nitton", "tjugo", "trettio", "fyrtio", "femtio",
+    "sextio", "sjuttio", "åttio", "nittio", "hundra", "tusen", "miljon", "miljoner",
+    "första", "andra", "tredje", "fjärde", "femte", "sjätte", "sjunde", "åttonde", "nionde", "tionde",
+  ],
+  negationPrefixes: ["o", "icke-", "icke", "miss"],
+};
